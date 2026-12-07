@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>통합모니터링 — 실시간 설비 상태 보드</title>
+<title>통합모니터링 — 전 구역 실시간 설비 상태 보드</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" />
 <link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap" rel="stylesheet" />
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -11,7 +11,7 @@
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
   body { font-family:'Pretendard',sans-serif; background:#0b0e14; color:#e8eaed; font-size:15.5px; line-height:1.65; }
-  .col { max-width:1080px; margin:0 auto; padding:0 24px; }
+  .col { max-width:1180px; margin:0 auto; padding:0 24px; }
   .num { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; }
   .led { display:inline-block; width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
   .led.g { background:#34d399; box-shadow:0 0 8px rgba(52,211,153,.55); }
@@ -32,8 +32,9 @@
   .hero .v { font-size:44px; font-weight:700; color:#38bdf8; margin:0; }
   @media (max-width:760px) { .board { grid-template-columns:1fr 1fr; } .hero { grid-column:1/-1; } }
   @media (max-width:480px) { .board { grid-template-columns:1fr; } }
-  h2 { font-size:17px; font-weight:700; margin:36px 0 14px; display:flex; align-items:baseline; gap:10px; }
+  h2 { font-size:17px; font-weight:700; margin:36px 0 14px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
   h2 .no { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:#38bdf8; letter-spacing:.1em; }
+  h2 .tools { margin-left:auto; display:flex; gap:6px; }
   .panel { border:1px solid #1c2433; padding:20px 22px; }
   .insight { font-size:15px; margin-top:14px; padding-top:12px; border-top:1px dashed #1c2433; }
   .insight i { color:#38bdf8; margin-right:6px; }
@@ -43,23 +44,35 @@
   .legend div { display:flex; align-items:center; gap:8px; }
   .dot { width:12px; height:12px; border-radius:2px; flex:0 0 auto; }
 
-  /* ── 공장 맵 ── */
-  .mapwrap { overflow-x:auto; border:1px solid #1c2433; }
-  .map { position:relative; min-width:760px; height:520px; background:
-      linear-gradient(rgba(56,189,248,.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56,189,248,.03) 1px, transparent 1px),
+  /* ── 공장 맵 (줌/팬) ── */
+  .mapwrap { overflow:auto; border:1px solid #1c2433; max-height:78vh; }
+  .sizer { position:relative; width:1560px; height:1000px; }
+  .map { position:absolute; top:0; left:0; width:1560px; height:1000px; transform-origin:0 0; background:
+      linear-gradient(rgba(56,189,248,.035) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(56,189,248,.035) 1px, transparent 1px),
       #0d1119;
-    background-size:5% 5%, 5% 5%, auto; }
-  .unit { position:absolute; border:1px solid #2e3a52; background:#10151f; padding:5px 6px 6px; display:flex; flex-direction:column; transition:border-color .3s, box-shadow .3s; }
+    background-size:31.2px 31.2px, 31.2px 31.2px, auto; }
+
+  /* ── 구역(Zone) ── */
+  .zone { position:absolute; border:1px solid #233046; background:rgba(16,21,31,.45); }
+  .zone.z-err { border-color:rgba(248,113,113,.55); box-shadow:inset 0 0 24px rgba(248,113,113,.06); }
+  .zlab { position:absolute; top:0; left:0; right:0; height:22px; display:flex; align-items:center; gap:8px; padding:0 9px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; letter-spacing:.08em; color:#8b96a8; border-bottom:1px solid #1c2433; background:rgba(11,14,20,.8); }
+  .zlab .zled { width:6px; height:6px; border-radius:50%; background:#2e3a52; flex:0 0 auto; }
+  .zone.z-err .zled { background:#f87171; box-shadow:0 0 6px rgba(248,113,113,.7); }
+  .zlab .zstat { margin-left:auto; font-weight:500; font-size:10px; color:#4a5871; }
+  .zbody { position:absolute; top:22px; left:0; right:0; bottom:0; }
+
+  /* ── 유닛(설비) ── */
+  .unit { position:absolute; border:1px solid #2e3a52; background:#10151f; padding:4px 5px 5px; display:flex; flex-direction:column; transition:border-color .3s, box-shadow .3s; }
   .unit.u-run  { border-color:#38bdf8; }
-  .unit.u-err  { border-color:#f87171; box-shadow:0 0 10px rgba(248,113,113,.25); }
+  .unit.u-err  { border-color:#f87171; box-shadow:0 0 12px rgba(248,113,113,.4), inset 0 0 10px rgba(248,113,113,.08); }
   .unit.u-idle { border-color:#2e3a52; }
-  .ulab { display:flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:10.5px; font-weight:700; letter-spacing:.05em; color:#8b96a8; margin-bottom:5px; flex:0 0 auto; }
-  .ulab .uled { width:6px; height:6px; border-radius:50%; background:#2e3a52; }
-  .unit.u-run .uled { background:#38bdf8; box-shadow:0 0 6px rgba(56,189,248,.6); }
-  .unit.u-err .uled { background:#f87171; box-shadow:0 0 6px rgba(248,113,113,.6); }
-  .ulab .utype { margin-left:auto; font-weight:500; font-size:9.5px; color:#4a5871; }
-  .ports { display:grid; gap:3px; flex:1; min-height:0; }
+  .ulab { display:flex; align-items:center; gap:5px; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:700; letter-spacing:.04em; color:#8b96a8; margin-bottom:4px; flex:0 0 auto; }
+  .ulab .uled { width:5px; height:5px; border-radius:50%; background:#2e3a52; flex:0 0 auto; }
+  .unit.u-run .uled { background:#38bdf8; box-shadow:0 0 5px rgba(56,189,248,.6); }
+  .unit.u-err .uled { background:#f87171; box-shadow:0 0 5px rgba(248,113,113,.6); }
+  .ulab .utype { margin-left:auto; font-weight:500; font-size:8.5px; color:#4a5871; }
+  .ports { display:grid; gap:2px; flex:1; min-height:0; }
   .pcell { border-radius:1px; background:#1a2230; transition:background-color .35s; cursor:crosshair; }
   .pcell:hover { outline:1px solid #e8eaed; outline-offset:-1px; }
   .pcell.s-run  { background:#38bdf8; }
@@ -71,22 +84,14 @@
   .tip { position:fixed; z-index:60; display:none; pointer-events:none; background:#0e1522; border:1px solid #2e3a52; padding:8px 11px; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.7; color:#e8eaed; box-shadow:0 10px 26px rgba(0,0,0,.55); white-space:nowrap; }
   .tip .tl { color:#8b96a8; font-size:10.5px; }
 
-  /* ── 상태 배지 ── */
-  .badge { display:inline-flex; align-items:center; gap:6px; font-family:'JetBrains Mono',monospace; font-size:11.5px; font-weight:700; padding:2px 9px; border:1px solid; border-radius:2px; }
-  .badge::before { content:''; width:7px; height:7px; border-radius:50%; background:currentColor; }
-  .b-run  { color:#38bdf8; border-color:rgba(56,189,248,.4); }
-  .b-err  { color:#f87171; border-color:rgba(248,113,113,.4); }
-  .b-use  { color:#a78bfa; border-color:rgba(167,139,250,.4); }
-  .b-idle { color:#7d8b9f; border-color:rgba(125,139,159,.4); }
-
+  .btn { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:#38bdf8; background:transparent; border:1px solid rgba(56,189,248,.4); border-radius:2px; padding:5px 11px; cursor:pointer; }
+  .btn:hover { background:#0e1522; }
   .twrap { overflow-x:auto; border:1px solid #1c2433; }
-  table { width:100%; border-collapse:collapse; font-size:14.5px; min-width:640px; }
+  table { width:100%; border-collapse:collapse; font-size:14.5px; min-width:680px; }
   th { text-align:right; font-family:'Inter','Pretendard',sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.12em; color:#8b96a8; padding:12px 16px; border-bottom:1px solid #1c2433; }
   th:first-child, td:first-child { text-align:left; }
   td { padding:11px 16px; border-bottom:1px solid #141a26; text-align:right; }
   tr:last-child td { border-bottom:0; }
-  .btn { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:#38bdf8; background:transparent; border:1px solid rgba(56,189,248,.4); border-radius:2px; padding:6px 14px; cursor:pointer; }
-  .btn:hover { background:#0e1522; }
   footer { margin:42px 0 44px; padding-top:14px; border-top:1px solid #1c2433; font-family:'JetBrains Mono',monospace; font-size:12px; color:#8b96a8; }
 /* 모션 게이트 — 수정 금지. 숨김은 .js.motion 뒤에만 존재한다 */
 .js.motion [data-reveal]{opacity:0;transform:translateY(10px);
@@ -107,58 +112,120 @@
 </head>
 <body>
 <div class="col">
-<div class="bdhead" data-reveal><span class="sys"><span class="led g"></span>XCS-FACTORY MONITOR</span><span class="stamp">LIVE · 마지막 수신 <span id="stamp">--:--:--</span> · 2s 주기 폴링</span></div>
+<div class="bdhead" data-reveal><span class="sys"><span class="led g"></span>XCS-FACTORY MONITOR · FULL LAYOUT</span><span class="stamp">LIVE · 마지막 수신 <span id="stamp">--:--:--</span> · 2s 주기 폴링</span></div>
 <header data-reveal>
-  <h1>통합모니터링 — 실시간 설비 상태</h1>
-  <div class="meta"><span><i class="fas fa-database"></i> XCS_FACTORYDEFINE (레이아웃) + XCS_FACTORY_VIEW (실시간 상태)</span><span><i class="fas fa-industry"></i> FAB-A 라인 전체 · 12 유닛</span></div>
+  <h1>통합모니터링 — 전 구역 실시간 설비 상태</h1>
+  <div class="meta"><span><i class="fas fa-database"></i> XCS_FACTORYDEFINE (레이아웃) + XCS_FACTORY_VIEW (실시간 상태)</span><span><i class="fas fa-industry"></i> ActiveMaterial · Electrode · Assembly · Formation · AMHS</span></div>
 </header>
 
 <div class="board">
-  <div class="cell hero" data-reveal style="--i:0"><span class="lbl">전체 포트</span><span class="v num" data-count="164">164</span><span class="lbl">유닛 <strong class="num" style="color:#e8eaed;font-size:16px" data-count="12">12</strong></span><span class="lbl" style="margin-left:auto">목업 시뮬레이션 — 실서비스는 XCS_FACTORY_VIEW 조회로 교체</span></div>
-  <div class="cell" data-reveal style="--i:1"><div class="l"><span class="led g"></span><span class="lbl">가동 포트 (정상+점유)</span></div><div class="v num" id="m-run">--</div><div class="lbl">전체 대비 <strong class="num" id="m-runpct" style="color:#e8eaed;font-size:13px">--%</strong></div></div>
-  <div class="cell" data-reveal style="--i:2"><div class="l"><span class="led r"></span><span class="lbl">에러 포트</span></div><div class="v num" id="m-err" style="color:#f87171">--</div><div class="lbl" id="m-errunit">에러 유닛 --</div></div>
+  <div class="cell hero" data-reveal style="--i:0"><span class="lbl">전체 포트</span><span class="v num" id="m-total">0</span><span class="lbl">유닛 <strong class="num" id="m-units" style="color:#e8eaed;font-size:16px">0</strong></span><span class="lbl">구역 <strong class="num" style="color:#e8eaed;font-size:16px">7</strong></span><span class="lbl" style="margin-left:auto">목업 시뮬레이션 — 실서비스는 XCS_FACTORY_VIEW 조회로 교체</span></div>
+  <div class="cell" data-reveal style="--i:1"><div class="l"><span class="led g"></span><span class="lbl">가동 포트 (정상+점유)</span></div><div class="v num" id="m-run">--</div><div class="lbl">가동률 <strong class="num" id="m-runpct" style="color:#e8eaed;font-size:13px">--%</strong></div></div>
+  <div class="cell" data-reveal style="--i:2"><div class="l"><span class="led r"></span><span class="lbl">에러 포트</span></div><div class="v num" id="m-err" style="color:#f87171">--</div><div class="lbl">에러 유닛 <strong class="num" id="m-errunit" style="color:#e8eaed;font-size:13px">--</strong></div></div>
   <div class="cell" data-reveal style="--i:3"><div class="l"><span class="led a"></span><span class="lbl">점유 포트</span></div><div class="v num" id="m-use" style="color:#a78bfa">--</div><div class="lbl">대기 <strong class="num" id="m-idle" style="color:#e8eaed;font-size:13px">--</strong></div></div>
 </div>
 
-<h2 data-reveal><span class="no">01</span>공장 레이아웃 맵 <button class="btn" id="btn-pause" style="margin-left:auto"><i class="fas fa-pause"></i> 일시정지</button></h2>
+<h2 data-reveal><span class="no">01</span>전체 공장 레이아웃 맵
+  <span class="tools">
+    <button class="btn" id="btn-zin"><i class="fas fa-magnifying-glass-plus"></i> 확대</button>
+    <button class="btn" id="btn-zout"><i class="fas fa-magnifying-glass-minus"></i> 축소</button>
+    <button class="btn" id="btn-zfit"><i class="fas fa-rotate-left"></i> 100%</button>
+    <button class="btn" id="btn-pause"><i class="fas fa-pause"></i> 일시정지</button>
+  </span>
+</h2>
 <div class="legend" data-reveal>
   <div><span class="dot" style="background:#38bdf8"></span>정상 (RUN)</div>
   <div><span class="dot" style="background:#a78bfa"></span>점유 (USE)</div>
   <div><span class="dot" style="background:#f87171"></span>에러 (ERR)</div>
   <div><span class="dot" style="background:#1a2230;border:1px solid #2e3a52"></span>빈/대기 (IDLE)</div>
-  <div style="color:#8b96a8;font-size:13px;margin-left:auto"><i class="fas fa-arrow-pointer"></i> 셀에 마우스를 올리면 유닛·포트 정보가 표시됩니다</div>
+  <div style="color:#8b96a8;font-size:13px;margin-left:auto"><i class="fas fa-arrow-pointer"></i> 셀 호버 시 [구역] 유닛 - 포트 / 상태가 표시됩니다</div>
 </div>
 <div class="mapwrap" data-reveal>
-  <div class="map" id="map"></div>
+  <div class="sizer" id="sizer"><div class="map" id="map"></div></div>
 </div>
 <div class="panel" data-reveal style="border-top:0">
-  <div class="insight" style="margin-top:0;padding-top:0;border-top:0"><i class="fas fa-lightbulb"></i>유닛 테두리는 소속 포트의 최악 상태를 따라갑니다 — <strong style="color:#f87171">빨강 테두리</strong>는 해당 유닛에 에러 포트가 있음을, <strong style="color:#38bdf8">파랑 테두리</strong>는 가동 중임을 뜻합니다. 2초마다 XCS_FACTORY_VIEW 조회를 모사하여 포트 색상이 갱신됩니다.</div>
+  <div class="insight" style="margin-top:0;padding-top:0;border-top:0"><i class="fas fa-lightbulb"></i>유닛 테두리는 소속 포트의 최악 상태를 따라갑니다 — <strong style="color:#f87171">빨강 발광 테두리</strong>는 에러 포트가 있음을, <strong style="color:#38bdf8">파랑 테두리</strong>는 가동 중임을 뜻합니다. 구역 라벨의 LED도 같은 규칙으로 에러 구역을 즉시 식별할 수 있습니다. 2초마다 XCS_FACTORY_VIEW 조회를 모사하여 전체 약 900개 포트의 색상이 갱신됩니다.</div>
 </div>
 
-<h2 data-reveal><span class="no">02</span>유닛별 상태 현황</h2>
+<h2 data-reveal><span class="no">02</span>구역별 상태 현황</h2>
 <div class="twrap" data-reveal><table>
-  <thead><tr><th>유닛 ID</th><th>타입</th><th>포트</th><th>상태</th><th>점유</th><th>에러</th></tr></thead>
+  <thead><tr><th>구역</th><th>유닛</th><th>포트</th><th>정상</th><th>점유</th><th>에러</th><th>대기</th><th>가동률</th></tr></thead>
   <tbody id="tbody"></tbody>
 </table></div>
 
-<footer data-reveal>데이터 출처: XCS_FACTORYDEFINE(레이아웃 정의) · XCS_FACTORY_VIEW(실시간 상태) — 본 페이지는 목업 시뮬레이션(2초 주기 랜덤 상태) · 실서비스 연동 시 updateRealtimeStatus()의 fetchFactoryViewMock()을 실제 조회 API로 교체 · 문의: 생산시스템팀</footer>
+<footer data-reveal>데이터 출처: XCS_FACTORYDEFINE(레이아웃 정의 — zoneId·좌표·크기·타입·격자) · XCS_FACTORY_VIEW(실시간 상태) — 본 페이지는 목업 시뮬레이션(2초 주기 랜덤 상태) · 실서비스 연동 시 fetchFactoryViewMock()을 실제 조회 API로 교체 · 문의: 생산시스템팀</footer>
 </div>
 <div class="tip" id="tip"></div>
 <script>
-/* ══ XCS_FACTORYDEFINE 모사 — 레이아웃 정의 (좌표·크기는 % 값) ══ */
+/* ══ XCS_FACTORYDEFINE 모사 — 구역(Zone) + 유닛 레이아웃 정의 (좌표·크기는 % 값) ══ */
 const factoryDefine = [
-  { unitId:'STK-01',  type:'STK',  x:1.5, y:4,  w:12,  h:92, cols:3, rows:8 },
-  { unitId:'IC-101',  type:'IC',   x:16,  y:4,  w:9,   h:26, cols:2, rows:3 },
-  { unitId:'BM-201',  type:'BM',   x:16,  y:35, w:9,   h:22, cols:2, rows:2 },
-  { unitId:'PM-301',  type:'PM',   x:16,  y:63, w:9,   h:33, cols:2, rows:4 },
-  { unitId:'EQP-401', type:'PROC', x:28,  y:4,  w:20,  h:42, cols:4, rows:5 },
-  { unitId:'EQP-402', type:'PROC', x:28,  y:51, w:20,  h:45, cols:4, rows:5 },
-  { unitId:'STK-02',  type:'STK',  x:51,  y:4,  w:12,  h:92, cols:3, rows:8 },
-  { unitId:'IC-102',  type:'IC',   x:66,  y:4,  w:9,   h:26, cols:2, rows:3 },
-  { unitId:'BM-202',  type:'BM',   x:66,  y:35, w:9,   h:22, cols:2, rows:2 },
-  { unitId:'PM-302',  type:'PM',   x:66,  y:63, w:9,   h:33, cols:2, rows:4 },
-  { unitId:'EQP-501', type:'PROC', x:78,  y:4,  w:20,  h:42, cols:4, rows:5 },
-  { unitId:'EQP-502', type:'PROC', x:78,  y:51, w:20,  h:45, cols:4, rows:5 }
+  { zoneId:'AM-2F', name:'ActiveMaterial_2F', x:0.5, y:1,   w:24,  h:38, units:[
+    { unitId:'STK-2F-A',  type:'STK',  x:2,  y:4,  w:16, h:92, cols:3, rows:10 },
+    { unitId:'STK-2F-B',  type:'STK',  x:20, y:4,  w:16, h:92, cols:3, rows:10 },
+    { unitId:'PROC-2F-MX1', type:'PROC', x:40, y:6,  w:22, h:38, cols:4, rows:3 },
+    { unitId:'PROC-2F-MX2', type:'PROC', x:40, y:52, w:22, h:38, cols:4, rows:3 },
+    { unitId:'CNV-2F-T1',  type:'CNV',  x:66, y:18, w:32, h:9,  cols:8, rows:1 },
+    { unitId:'CNV-2F-T2',  type:'CNV',  x:66, y:48, w:32, h:9,  cols:8, rows:1 },
+    { unitId:'BUF-2F-01',  type:'BUF',  x:66, y:31, w:14, h:13, cols:3, rows:2 },
+    { unitId:'BUF-2F-02',  type:'BUF',  x:66, y:61, w:14, h:13, cols:3, rows:2 }
+  ]},
+  { zoneId:'AM-1F', name:'ActiveMaterial_1F', x:0.5, y:41,  w:24,  h:58, units:[
+    { unitId:'STK-1F-A',  type:'STK',  x:2,  y:4,  w:16, h:92, cols:3, rows:10 },
+    { unitId:'STK-1F-B',  type:'STK',  x:20, y:4,  w:16, h:92, cols:3, rows:10 },
+    { unitId:'PROC-1F-KL', type:'PROC', x:40, y:4,  w:24, h:44, cols:5, rows:4 },
+    { unitId:'PROC-1F-CL', type:'PROC', x:40, y:52, w:24, h:44, cols:5, rows:4 },
+    { unitId:'CNV-1F-T1',  type:'CNV',  x:68, y:16, w:30, h:9,  cols:8, rows:1 },
+    { unitId:'CNV-1F-T2',  type:'CNV',  x:68, y:46, w:30, h:9,  cols:8, rows:1 },
+    { unitId:'BUF-1F-01',  type:'BUF',  x:68, y:29, w:14, h:13, cols:3, rows:2 },
+    { unitId:'BUF-1F-02',  type:'BUF',  x:68, y:59, w:14, h:13, cols:3, rows:2 }
+  ]},
+  { zoneId:'AMHS-C', name:'AMHS_중앙반송', x:26, y:1, w:47, h:38, units:[
+    { unitId:'CNV-C-01', type:'CNV', x:4,  y:26, w:92, h:11, cols:12, rows:1 },
+    { unitId:'CNV-C-02', type:'CNV', x:4,  y:52, w:92, h:11, cols:12, rows:1 },
+    { unitId:'BUF-C-01',  type:'BUF', x:28, y:68, w:20, h:22, cols:4, rows:2 },
+    { unitId:'BUF-C-02',  type:'BUF', x:52, y:68, w:20, h:22, cols:4, rows:2 }
+  ]},
+  { zoneId:'EL-1F', name:'Electrode_1F', x:26, y:41, w:23, h:58, units:[
+    { unitId:'PROC-EL-CT1', type:'PROC', x:2,  y:3,  w:20, h:28, cols:4, rows:3 },
+    { unitId:'PROC-EL-CT2', type:'PROC', x:2,  y:36, w:20, h:28, cols:4, rows:3 },
+    { unitId:'PROC-EL-CT3', type:'PROC', x:2,  y:69, w:20, h:28, cols:4, rows:3 },
+    { unitId:'CNV-EL-T1',  type:'CNV', x:26, y:8,  w:30, h:7,  cols:8, rows:1 },
+    { unitId:'CNV-EL-T2',  type:'CNV', x:26, y:29, w:30, h:7,  cols:8, rows:1 },
+    { unitId:'CNV-EL-T3',  type:'CNV', x:26, y:50, w:30, h:7,  cols:8, rows:1 },
+    { unitId:'CNV-EL-T4',  type:'CNV', x:26, y:71, w:30, h:7,  cols:8, rows:1 },
+    { unitId:'CNV-EL-T5',  type:'CNV', x:60, y:4,  w:7,  h:88, cols:1, rows:10 },
+    { unitId:'STK-EL-01',  type:'STK', x:70, y:3,  w:14, h:44, cols:3, rows:6 },
+    { unitId:'STK-EL-02',  type:'STK', x:70, y:53, w:14, h:44, cols:3, rows:6 },
+    { unitId:'BUF-EL-01',  type:'BUF', x:86, y:20, w:12, h:15, cols:3, rows:2 },
+    { unitId:'BUF-EL-02',  type:'BUF', x:86, y:52, w:12, h:15, cols:3, rows:2 }
+  ]},
+  { zoneId:'AS-1F', name:'Assembly_1F', x:51, y:41, w:22, h:58, units:[
+    { unitId:'PROC-AS-SW1', type:'PROC', x:2,  y:3,  w:22, h:28, cols:5, rows:3 },
+    { unitId:'PROC-AS-SW2', type:'PROC', x:2,  y:37, w:22, h:28, cols:5, rows:3 },
+    { unitId:'PROC-AS-SW3', type:'PROC', x:2,  y:71, w:22, h:26, cols:5, rows:3 },
+    { unitId:'CNV-AS-T1',  type:'CNV', x:28, y:10, w:26, h:7,  cols:7, rows:1 },
+    { unitId:'CNV-AS-T2',  type:'CNV', x:28, y:40, w:26, h:7,  cols:7, rows:1 },
+    { unitId:'CNV-AS-T3',  type:'CNV', x:28, y:70, w:26, h:7,  cols:7, rows:1 },
+    { unitId:'STK-AS-01',  type:'STK', x:58, y:3,  w:18, h:46, cols:4, rows:6 },
+    { unitId:'BUF-AS-01',  type:'BUF', x:58, y:55, w:18, h:17, cols:4, rows:2 },
+    { unitId:'PROC-AS-IV', type:'PROC', x:80, y:3,  w:18, h:44, cols:4, rows:4 },
+    { unitId:'PROC-AS-MS', type:'PROC', x:80, y:53, w:18, h:44, cols:4, rows:4 }
+  ]},
+  { zoneId:'F-2F', name:'Formation_2F', x:74.5, y:1, w:25, h:38, units:[
+    { unitId:'STK-F2-A', type:'STK', x:2,  y:3, w:30, h:72, cols:5, rows:12 },
+    { unitId:'STK-F2-B', type:'STK', x:34, y:3, w:30, h:72, cols:5, rows:12 },
+    { unitId:'STK-F2-C', type:'STK', x:66, y:3, w:30, h:72, cols:5, rows:12 },
+    { unitId:'CNV-F2-T1', type:'CNV', x:2,  y:79, w:94, h:8, cols:12, rows:1 },
+    { unitId:'CNV-F2-T2', type:'CNV', x:2,  y:90, w:94, h:8, cols:12, rows:1 }
+  ]},
+  { zoneId:'F-1F', name:'Formation_1F', x:74.5, y:41, w:25, h:58, units:[
+    { unitId:'STK-F1-A', type:'STK', x:2,  y:3, w:30, h:72, cols:5, rows:12 },
+    { unitId:'STK-F1-B', type:'STK', x:34, y:3, w:30, h:72, cols:5, rows:12 },
+    { unitId:'STK-F1-C', type:'STK', x:66, y:3, w:30, h:72, cols:5, rows:12 },
+    { unitId:'PROC-F1-CH1', type:'PROC', x:2,  y:79, w:30, h:19, cols:6, rows:2 },
+    { unitId:'PROC-F1-CH2', type:'PROC', x:34, y:79, w:30, h:19, cols:6, rows:2 },
+    { unitId:'PROC-F1-CH3', type:'PROC', x:66, y:79, w:30, h:19, cols:6, rows:2 }
+  ]}
 ];
 const STATUS = {
   RUN:  { cls:'s-run',  label:'정상' },
@@ -168,38 +235,50 @@ const STATUS = {
 };
 const $ = id => document.getElementById(id);
 const map = $('map'), tip = $('tip');
-const unitEls = {}, portEls = {}, view = {};   // view = XCS_FACTORY_VIEW 모사 { portId: status }
+const zones = [], unitIndex = {}, portEls = {}, view = {};   // view = XCS_FACTORY_VIEW 모사 { portId: status }
 
-/* ══ DOM 생성 — factoryDefine 기반 ══ */
-factoryDefine.forEach(u => {
-  const el = document.createElement('div');
-  el.className = 'unit';
-  el.style.cssText = `left:${u.x}%;top:${u.y}%;width:${u.w}%;height:${u.h}%`;
-  el.innerHTML = `<div class="ulab"><span class="uled"></span>${u.unitId}<span class="utype">${u.type}</span></div>`;
-  const grid = document.createElement('div');
-  grid.className = 'ports';
-  grid.style.gridTemplateColumns = `repeat(${u.cols},1fr)`;
-  for (let r = 0; r < u.rows; r++) for (let c = 0; c < u.cols; c++) {
-    const p = document.createElement('div');
-    const pid = `${u.unitId}-P${String(r * u.cols + c + 1).padStart(2, '0')}`;
-    p.className = 'pcell';
-    p.dataset.port = pid;
-    p.dataset.unit = u.unitId;
-    grid.appendChild(p);
-    portEls[pid] = p;
-  }
-  el.appendChild(grid);
-  map.appendChild(el);
-  unitEls[u.unitId] = { def: u, el: el };
+/* ══ DOM 생성 — factoryDefine 기반 (구역 → 유닛 → 포트) ══ */
+factoryDefine.forEach(z => {
+  const zEl = document.createElement('div');
+  zEl.className = 'zone';
+  zEl.style.cssText = `left:${z.x}%;top:${z.y}%;width:${z.w}%;height:${z.h}%`;
+  zEl.innerHTML = `<div class="zlab"><span class="zled"></span>${z.zoneId} · ${z.name}<span class="zstat" data-zstat></span></div>`;
+  const body = document.createElement('div');
+  body.className = 'zbody';
+  z.units.forEach(u => {
+    const el = document.createElement('div');
+    el.className = 'unit';
+    el.style.cssText = `left:${u.x}%;top:${u.y}%;width:${u.w}%;height:${u.h}%`;
+    el.innerHTML = `<div class="ulab"><span class="uled"></span>${u.unitId}<span class="utype">${u.type}</span></div>`;
+    const grid = document.createElement('div');
+    grid.className = 'ports';
+    grid.style.gridTemplateColumns = `repeat(${u.cols},1fr)`;
+    for (let r = 0; r < u.rows; r++) for (let c = 0; c < u.cols; c++) {
+      const p = document.createElement('div');
+      const pid = `${u.unitId}-P${String(r * u.cols + c + 1).padStart(2, '0')}`;
+      p.className = 'pcell';
+      p.dataset.port = pid;
+      p.dataset.unit = u.unitId;
+      p.dataset.zone = z.zoneId;
+      grid.appendChild(p);
+      portEls[pid] = p;
+    }
+    el.appendChild(grid);
+    body.appendChild(el);
+    unitIndex[u.unitId] = { def: u, el: el, zone: z.zoneId, ports: u.cols * u.rows };
+  });
+  zEl.appendChild(body);
+  map.appendChild(zEl);
+  zones.push({ def: z, el: zEl, stat: zEl.querySelector('[data-zstat]') });
 });
 
 /* ══ XCS_FACTORY_VIEW 조회 모사 ══ */
 function fetchFactoryViewMock() {
   const next = {};
-  Object.keys(portEls).forEach(pid => {
+  for (const pid in portEls) {
     const r = Math.random();
     next[pid] = r < .52 ? 'RUN' : r < .78 ? 'USE' : r < .95 ? 'IDLE' : 'ERR';
-  });
+  }
   return next;
 }
 
@@ -212,38 +291,69 @@ function updateRealtimeStatus() {
     if (view[pid] === 'RUN') run++; else if (view[pid] === 'USE') use++;
     else if (view[pid] === 'ERR') err++; else idle++;
   }
-  const rows = factoryDefine.map(u => {
-    const ports = Object.keys(portEls).filter(p => p.startsWith(u.unitId + '-'));
-    const st = ports.map(p => view[p]);
-    const uErr = st.filter(s => s === 'ERR').length;
-    const uUse = st.filter(s => s === 'USE').length;
-    const uStat = uErr > 0 ? 'ERR' : (st.some(s => s === 'RUN' || s === 'USE') ? 'RUN' : 'IDLE');
+  /* 유닛 단위 집계 — 최악 상태로 테두리 갱신 */
+  const unitStats = {};
+  for (const uid in unitIndex) {
+    const u = unitIndex[uid];
+    let uErr = 0, uUse = 0, uRun = 0;
+    for (let i = 1; i <= u.ports; i++) {
+      const st = view[`${uid}-P${String(i).padStart(2, '0')}`];
+      if (st === 'ERR') uErr++; else if (st === 'USE') uUse++; else if (st === 'RUN') uRun++;
+    }
+    const uStat = uErr > 0 ? 'ERR' : ((uRun + uUse) > 0 ? 'RUN' : 'IDLE');
     if (uErr > 0) errUnits++;
-    unitEls[u.unitId].el.className = 'unit u-' + uStat.toLowerCase();
-    return { u, uUse, uErr, uStat };
+    u.el.className = 'unit u-' + uStat.toLowerCase();
+    unitStats[uid] = { zone: u.zone, err: uErr, use: uUse, run: uRun, ports: u.ports };
+  }
+  /* 구역 단위 집계 — 표 + 구역 LED */
+  const rows = zones.map(z => {
+    const zs = z.def.zoneId;
+    let zRun = 0, zUse = 0, zErr = 0, zIdle = 0, zPorts = 0, zUnits = 0;
+    for (const uid in unitStats) {
+      if (unitStats[uid].zone !== zs) continue;
+      zUnits++;
+      zPorts += unitStats[uid].ports;
+      zRun += unitStats[uid].run; zUse += unitStats[uid].use;
+      zErr += unitStats[uid].err;
+      zIdle += unitStats[uid].ports - unitStats[uid].run - unitStats[uid].use - unitStats[uid].err;
+    }
+    z.el.classList.toggle('z-err', zErr > 0);
+    z.stat.textContent = zErr > 0 ? `ERR ${zErr}` : `${zRun + zUse}/${zPorts}`;
+    return { z, zUnits, zPorts, zRun, zUse, zErr, zIdle };
   });
   const total = run + use + err + idle;
   $('m-run').textContent = run + use;
   $('m-runpct').textContent = Math.round((run + use) / total * 100) + '%';
   $('m-err').textContent = err;
-  $('m-errunit').textContent = '에러 유닛 ' + errUnits;
+  $('m-errunit').textContent = errUnits;
   $('m-use').textContent = use;
   $('m-idle').textContent = idle;
   $('tbody').innerHTML = rows.map(r => `<tr>
-    <td class="num">${r.u.unitId}</td><td class="num" style="color:#8b96a8">${r.u.type}</td>
-    <td class="num">${r.u.cols * r.u.rows}</td>
-    <td><span class="badge b-${r.uStat.toLowerCase()}">${STATUS[r.uStat].label}</span></td>
-    <td class="num">${r.uUse}</td>
-    <td class="num" style="color:${r.uErr ? '#f87171' : '#8b96a8'}">${r.uErr}</td></tr>`).join('');
+    <td class="num">${r.z.def.zoneId} <span style="color:#8b96a8;font-family:Pretendard">${r.z.def.name}</span></td>
+    <td class="num">${r.zUnits}</td><td class="num">${r.zPorts}</td>
+    <td class="num" style="color:#38bdf8">${r.zRun}</td>
+    <td class="num" style="color:#a78bfa">${r.zUse}</td>
+    <td class="num" style="color:${r.zErr ? '#f87171' : '#8b96a8'}">${r.zErr}</td>
+    <td class="num" style="color:#8b96a8">${r.zIdle}</td>
+    <td class="num">${Math.round((r.zRun + r.zUse) / r.zPorts * 100)}%</td></tr>`).join('');
   $('stamp').textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
 }
 
-/* ══ 툴팁 ══ */
+/* ══ 히어로 수치 — 빌드 결과로 확정 (data-count 연출용) ══ */
+(function () {
+  const total = Object.keys(portEls).length;
+  const units = Object.keys(unitIndex).length;
+  const t = $('m-total'); t.textContent = total.toLocaleString('ko-KR'); t.setAttribute('data-count', total); t.setAttribute('data-sep', '1');
+  const u = $('m-units'); u.textContent = units; u.setAttribute('data-count', units);
+})();
+
+/* ══ 툴팁 — [Zone] Unit - Port / Status ══ */
 map.addEventListener('mouseover', e => {
   const c = e.target.closest('.pcell');
   if (!c) return;
   const st = view[c.dataset.port] || 'IDLE';
-  tip.innerHTML = `<div class="tl">UNIT / PORT</div><strong>${c.dataset.unit}</strong> · ${c.dataset.port}<div class="tl">STATUS</div><strong style="color:${st === 'ERR' ? '#f87171' : st === 'USE' ? '#a78bfa' : st === 'RUN' ? '#38bdf8' : '#7d8b9f'}">${STATUS[st].label} (${st})</strong>`;
+  const col = st === 'ERR' ? '#f87171' : st === 'USE' ? '#a78bfa' : st === 'RUN' ? '#38bdf8' : '#7d8b9f';
+  tip.innerHTML = `<div class="tl">[ZONE] UNIT - PORT</div><strong>[${c.dataset.zone}]</strong> ${c.dataset.unit} - ${c.dataset.port}<div class="tl">STATUS</div><strong style="color:${col}">${STATUS[st].label} (${st})</strong>`;
   tip.style.display = 'block';
 });
 map.addEventListener('mousemove', e => {
@@ -252,6 +362,19 @@ map.addEventListener('mousemove', e => {
   tip.style.top = (e.clientY + pad + th > innerHeight ? e.clientY - th - pad : e.clientY + pad) + 'px';
 });
 map.addEventListener('mouseout', e => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.pcell')) tip.style.display = 'none'; });
+
+/* ══ 줌/팬 ══ */
+const BASE_W = 1560, BASE_H = 1000;
+let zoom = 1;
+function setZoom(z) {
+  zoom = Math.min(1.4, Math.max(0.5, z));
+  map.style.transform = `scale(${zoom})`;
+  $('sizer').style.width = BASE_W * zoom + 'px';
+  $('sizer').style.height = BASE_H * zoom + 'px';
+}
+$('btn-zin').addEventListener('click', () => setZoom(zoom + 0.15));
+$('btn-zout').addEventListener('click', () => setZoom(zoom - 0.15));
+$('btn-zfit').addEventListener('click', () => setZoom(1));
 
 /* ══ 폴링 시작 + 일시정지 ══ */
 let timer = setInterval(updateRealtimeStatus, 2000);
