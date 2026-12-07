@@ -1,422 +1,299 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>통합모니터링 — 전 구역 실시간 설비 상태 보드</title>
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.4.0/css/all.min.css" />
-<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@400;600;700&display=swap" rel="stylesheet" />
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&display=swap" rel="stylesheet" />
-<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
-<style>
-  * { margin:0; padding:0; box-sizing:border-box; }
-  body { font-family:'Pretendard',sans-serif; background:#0b0e14; color:#e8eaed; font-size:15.5px; line-height:1.65; }
-  .col { max-width:1180px; margin:0 auto; padding:0 24px; }
-  .num { font-family:'JetBrains Mono',monospace; font-variant-numeric:tabular-nums; }
-  .led { display:inline-block; width:8px; height:8px; border-radius:50%; flex:0 0 auto; }
-  .led.g { background:#34d399; box-shadow:0 0 8px rgba(52,211,153,.55); }
-  .led.a { background:#fbbf24; box-shadow:0 0 8px rgba(251,191,36,.55); }
-  .led.r { background:#f87171; box-shadow:0 0 8px rgba(248,113,113,.55); }
-  .bdhead { margin-top:34px; padding:10px 2px; border-top:1px solid #1c2433; border-bottom:1px solid #1c2433; display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; }
-  .bdhead .sys { display:flex; align-items:center; gap:9px; font-size:13px; font-weight:700; letter-spacing:.08em; }
-  .bdhead .stamp { font-size:12px; color:#8b96a8; }
-  header { padding:26px 0 22px; }
-  h1 { font-size:26px; font-weight:700; letter-spacing:-0.5px; }
-  .meta { margin-top:8px; font-family:'JetBrains Mono',monospace; font-size:12px; color:#8b96a8; display:flex; gap:16px; flex-wrap:wrap; }
-  .lbl { font-family:'Inter','Pretendard',sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.14em; color:#8b96a8; }
-  .board { display:grid; grid-template-columns:repeat(4,1fr); border-top:1px solid #1c2433; border-left:1px solid #1c2433; }
-  .cell { border-right:1px solid #1c2433; border-bottom:1px solid #1c2433; padding:18px 20px; }
-  .cell .l { display:flex; align-items:center; gap:8px; }
-  .cell .v { font-size:28px; font-weight:700; margin:6px 0 2px; }
-  .hero { grid-column:1/-1; display:flex; align-items:baseline; gap:20px; flex-wrap:wrap; padding:24px 20px; }
-  .hero .v { font-size:44px; font-weight:700; color:#38bdf8; margin:0; }
-  @media (max-width:760px) { .board { grid-template-columns:1fr 1fr; } .hero { grid-column:1/-1; } }
-  @media (max-width:480px) { .board { grid-template-columns:1fr; } }
-  h2 { font-size:17px; font-weight:700; margin:36px 0 14px; display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; }
-  h2 .no { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:#38bdf8; letter-spacing:.1em; }
-  h2 .tools { margin-left:auto; display:flex; gap:6px; }
-  .panel { border:1px solid #1c2433; padding:20px 22px; }
-  .insight { font-size:15px; margin-top:14px; padding-top:12px; border-top:1px dashed #1c2433; }
-  .insight i { color:#38bdf8; margin-right:6px; }
-
-  /* ── 범례 ── */
-  .legend { display:flex; gap:18px; flex-wrap:wrap; align-items:center; margin:0 0 12px; font-size:14px; }
-  .legend div { display:flex; align-items:center; gap:8px; }
-  .dot { width:12px; height:12px; border-radius:2px; flex:0 0 auto; }
-
-  /* ── 공장 맵 (줌/팬) ── */
-  .mapwrap { overflow:auto; border:1px solid #1c2433; max-height:78vh; }
-  .sizer { position:relative; width:1560px; height:1000px; }
-  .map { position:absolute; top:0; left:0; width:1560px; height:1000px; transform-origin:0 0; background:
-      linear-gradient(rgba(56,189,248,.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(56,189,248,.035) 1px, transparent 1px),
-      #0d1119;
-    background-size:31.2px 31.2px, 31.2px 31.2px, auto; }
-
-  /* ── 구역(Zone) ── */
-  .zone { position:absolute; border:1px solid #233046; background:rgba(16,21,31,.45); }
-  .zone.z-err { border-color:rgba(248,113,113,.55); box-shadow:inset 0 0 24px rgba(248,113,113,.06); }
-  .zlab { position:absolute; top:0; left:0; right:0; height:22px; display:flex; align-items:center; gap:8px; padding:0 9px; font-family:'JetBrains Mono',monospace; font-size:11px; font-weight:700; letter-spacing:.08em; color:#8b96a8; border-bottom:1px solid #1c2433; background:rgba(11,14,20,.8); }
-  .zlab .zled { width:6px; height:6px; border-radius:50%; background:#2e3a52; flex:0 0 auto; }
-  .zone.z-err .zled { background:#f87171; box-shadow:0 0 6px rgba(248,113,113,.7); }
-  .zlab .zstat { margin-left:auto; font-weight:500; font-size:10px; color:#4a5871; }
-  .zbody { position:absolute; top:22px; left:0; right:0; bottom:0; }
-
-  /* ── 유닛(설비) ── */
-  .unit { position:absolute; border:1px solid #2e3a52; background:#10151f; padding:4px 5px 5px; display:flex; flex-direction:column; transition:border-color .3s, box-shadow .3s; }
-  .unit.u-run  { border-color:#38bdf8; }
-  .unit.u-err  { border-color:#f87171; box-shadow:0 0 12px rgba(248,113,113,.4), inset 0 0 10px rgba(248,113,113,.08); }
-  .unit.u-idle { border-color:#2e3a52; }
-  .ulab { display:flex; align-items:center; gap:5px; font-family:'JetBrains Mono',monospace; font-size:9.5px; font-weight:700; letter-spacing:.04em; color:#8b96a8; margin-bottom:4px; flex:0 0 auto; }
-  .ulab .uled { width:5px; height:5px; border-radius:50%; background:#2e3a52; flex:0 0 auto; }
-  .unit.u-run .uled { background:#38bdf8; box-shadow:0 0 5px rgba(56,189,248,.6); }
-  .unit.u-err .uled { background:#f87171; box-shadow:0 0 5px rgba(248,113,113,.6); }
-  .ulab .utype { margin-left:auto; font-weight:500; font-size:8.5px; color:#4a5871; }
-  .ports { display:grid; gap:2px; flex:1; min-height:0; }
-  .pcell { border-radius:1px; background:#1a2230; transition:background-color .35s; cursor:crosshair; }
-  .pcell:hover { outline:1px solid #e8eaed; outline-offset:-1px; }
-  .pcell.s-run  { background:#38bdf8; }
-  .pcell.s-err  { background:#f87171; }
-  .pcell.s-use  { background:#a78bfa; }
-  .pcell.s-idle { background:#1a2230; }
-
-  /* ── 툴팁 ── */
-  .tip { position:fixed; z-index:60; display:none; pointer-events:none; background:#0e1522; border:1px solid #2e3a52; padding:8px 11px; font-family:'JetBrains Mono',monospace; font-size:12px; line-height:1.7; color:#e8eaed; box-shadow:0 10px 26px rgba(0,0,0,.55); white-space:nowrap; }
-  .tip .tl { color:#8b96a8; font-size:10.5px; }
-
-  .btn { font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:#38bdf8; background:transparent; border:1px solid rgba(56,189,248,.4); border-radius:2px; padding:5px 11px; cursor:pointer; }
-  .btn:hover { background:#0e1522; }
-  .twrap { overflow-x:auto; border:1px solid #1c2433; }
-  table { width:100%; border-collapse:collapse; font-size:14.5px; min-width:680px; }
-  th { text-align:right; font-family:'Inter','Pretendard',sans-serif; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.12em; color:#8b96a8; padding:12px 16px; border-bottom:1px solid #1c2433; }
-  th:first-child, td:first-child { text-align:left; }
-  td { padding:11px 16px; border-bottom:1px solid #141a26; text-align:right; }
-  tr:last-child td { border-bottom:0; }
-  footer { margin:42px 0 44px; padding-top:14px; border-top:1px solid #1c2433; font-family:'JetBrains Mono',monospace; font-size:12px; color:#8b96a8; }
-/* 모션 게이트 — 수정 금지. 숨김은 .js.motion 뒤에만 존재한다 */
-.js.motion [data-reveal]{opacity:0;transform:translateY(10px);
-  transition:opacity .52s cubic-bezier(.22,.61,.36,1),transform .52s cubic-bezier(.22,.61,.36,1);
-  transition-delay:calc(var(--i,0) * 60ms);}
-.js.motion [data-reveal].in{opacity:1;transform:none;}
-.js.motion [data-chart] .arc{stroke-dashoffset:var(--circ);}
-.js.motion [data-chart].in .arc{stroke-dashoffset:calc(var(--circ) - var(--circ) * var(--pct) / 100);
-  transition:stroke-dashoffset .9s cubic-bezier(.22,.61,.36,1);}
-.js.motion [data-bar] i{width:0;}
-.js.motion [data-bar].in i{width:var(--w);transition:width .9s cubic-bezier(.22,.61,.36,1);
-  transition-delay:calc(var(--i,0) * 60ms);}
-/* 호버 백라이트 — 게이트 뒤에만. 리빌 타이밍(.52s·스태거)은 그대로 두고 배면광·그림자만 얹는다 */
-.js.motion .cell[data-reveal]{transition:opacity .52s cubic-bezier(.22,.61,.36,1),transform .52s cubic-bezier(.22,.61,.36,1),translate .28s,box-shadow .28s,background-color .28s;
-  transition-delay:calc(var(--i,0) * 60ms),calc(var(--i,0) * 60ms),0s,0s,0s;}
-.js.motion .cell[data-reveal]:hover{translate:0 -2px;background-color:#0e1522;box-shadow:0 12px 28px rgba(0,0,0,.5);}
-</style>
+    <meta charset="UTF-8">
+    <title>xCS Integrated Monitoring Viewer (Common010010)</title>
+    <style>
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #0f172a; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        #viewport { width: 100vw; height: 100vh; cursor: grab; user-select: none; }
+        #viewport:active { cursor: grabbing; }
+        .controls { position: absolute; top: 20px; left: 20px; display: flex; gap: 10px; z-index: 100; }
+        button { padding: 8px 16px; background: #1e293b; color: #f8fafc; border: 1px solid #334155; border-radius: 4px; cursor: pointer; font-size: 13px; transition: all 0.2s; }
+        button:hover { background: #334155; border-color: #475569; }
+        .info-panel { position: absolute; bottom: 20px; right: 20px; background: rgba(15, 23, 42, 0.8); color: #94a3b8; padding: 10px 15px; border-radius: 8px; border: 1px solid #334155; font-size: 12px; pointer-events: none; }
+        .tooltip { position: absolute; background: rgba(0, 0, 0, 0.85); color: white; padding: 5px 10px; border-radius: 4px; font-size: 11px; pointer-events: none; display: none; z-index: 1000; white-space: nowrap; border: 1px solid #475569; }
+        .legend { position: absolute; top: 20px; right: 20px; background: rgba(15, 23, 42, 0.8); color: white; padding: 12px; border-radius: 8px; border: 1px solid #334155; font-size: 12px; }
+        .legend-item { display: flex; align-items: center; margin-bottom: 4px; }
+        .color-box { width: 12px; height: 12px; margin-right: 8px; border-radius: 2px; }
+    </style>
 </head>
 <body>
-<div class="col">
-<div class="bdhead" data-reveal><span class="sys"><span class="led g"></span>XCS-FACTORY MONITOR · FULL LAYOUT</span><span class="stamp">LIVE · 마지막 수신 <span id="stamp">--:--:--</span> · 2s 주기 폴링</span></div>
-<header data-reveal>
-  <h1>통합모니터링 — 전 구역 실시간 설비 상태</h1>
-  <div class="meta"><span><i class="fas fa-database"></i> XCS_FACTORYDEFINE (레이아웃) + XCS_FACTORY_VIEW (실시간 상태)</span><span><i class="fas fa-industry"></i> ActiveMaterial · Electrode · Assembly · Formation · AMHS</span></div>
-</header>
 
-<div class="board">
-  <div class="cell hero" data-reveal style="--i:0"><span class="lbl">전체 포트</span><span class="v num" id="m-total">0</span><span class="lbl">유닛 <strong class="num" id="m-units" style="color:#e8eaed;font-size:16px">0</strong></span><span class="lbl">구역 <strong class="num" style="color:#e8eaed;font-size:16px">7</strong></span><span class="lbl" style="margin-left:auto">목업 시뮬레이션 — 실서비스는 XCS_FACTORY_VIEW 조회로 교체</span></div>
-  <div class="cell" data-reveal style="--i:1"><div class="l"><span class="led g"></span><span class="lbl">가동 포트 (정상+점유)</span></div><div class="v num" id="m-run">--</div><div class="lbl">가동률 <strong class="num" id="m-runpct" style="color:#e8eaed;font-size:13px">--%</strong></div></div>
-  <div class="cell" data-reveal style="--i:2"><div class="l"><span class="led r"></span><span class="lbl">에러 포트</span></div><div class="v num" id="m-err" style="color:#f87171">--</div><div class="lbl">에러 유닛 <strong class="num" id="m-errunit" style="color:#e8eaed;font-size:13px">--</strong></div></div>
-  <div class="cell" data-reveal style="--i:3"><div class="l"><span class="led a"></span><span class="lbl">점유 포트</span></div><div class="v num" id="m-use" style="color:#a78bfa">--</div><div class="lbl">대기 <strong class="num" id="m-idle" style="color:#e8eaed;font-size:13px">--</strong></div></div>
+<div class="controls">
+    <button onclick="zoomToFit()">Fit to Screen</button>
+    <button onclick="resetView()">Reset View</button>
 </div>
 
-<h2 data-reveal><span class="no">01</span>전체 공장 레이아웃 맵
-  <span class="tools">
-    <button class="btn" id="btn-zin"><i class="fas fa-magnifying-glass-plus"></i> 확대</button>
-    <button class="btn" id="btn-zout"><i class="fas fa-magnifying-glass-minus"></i> 축소</button>
-    <button class="btn" id="btn-zfit"><i class="fas fa-rotate-left"></i> 100%</button>
-    <button class="btn" id="btn-pause"><i class="fas fa-pause"></i> 일시정지</button>
-  </span>
-</h2>
-<div class="legend" data-reveal>
-  <div><span class="dot" style="background:#38bdf8"></span>정상 (RUN)</div>
-  <div><span class="dot" style="background:#a78bfa"></span>점유 (USE)</div>
-  <div><span class="dot" style="background:#f87171"></span>에러 (ERR)</div>
-  <div><span class="dot" style="background:#1a2230;border:1px solid #2e3a52"></span>빈/대기 (IDLE)</div>
-  <div style="color:#8b96a8;font-size:13px;margin-left:auto"><i class="fas fa-arrow-pointer"></i> 셀 호버 시 [구역] 유닛 - 포트 / 상태가 표시됩니다</div>
-</div>
-<div class="mapwrap" data-reveal>
-  <div class="sizer" id="sizer"><div class="map" id="map"></div></div>
-</div>
-<div class="panel" data-reveal style="border-top:0">
-  <div class="insight" style="margin-top:0;padding-top:0;border-top:0"><i class="fas fa-lightbulb"></i>유닛 테두리는 소속 포트의 최악 상태를 따라갑니다 — <strong style="color:#f87171">빨강 발광 테두리</strong>는 에러 포트가 있음을, <strong style="color:#38bdf8">파랑 테두리</strong>는 가동 중임을 뜻합니다. 구역 라벨의 LED도 같은 규칙으로 에러 구역을 즉시 식별할 수 있습니다. 2초마다 XCS_FACTORY_VIEW 조회를 모사하여 전체 약 900개 포트의 색상이 갱신됩니다.</div>
+<div class="legend">
+    <div class="legend-item"><div class="color-box" style="background: #3b82f6;"></div>CCS 설비</div>
+    <div class="legend-item"><div class="color-box" style="background: #eab308;"></div>BCS 설비</div>
+    <div class="legend-item"><div class="color-box" style="background: #22c55e;"></div>SCS 설비</div>
+    <div class="legend-item"><div class="color-box" style="background: #bbf7d0; border: 1px solid #16a34a;"></div>LIP (입고)</div>
+    <div class="legend-item"><div class="color-box" style="background: #fecaca; border: 1px solid #dc2626;"></div>UOP (출고)</div>
 </div>
 
-<h2 data-reveal><span class="no">02</span>구역별 상태 현황</h2>
-<div class="twrap" data-reveal><table>
-  <thead><tr><th>구역</th><th>유닛</th><th>포트</th><th>정상</th><th>점유</th><th>에러</th><th>대기</th><th>가동률</th></tr></thead>
-  <tbody id="tbody"></tbody>
-</table></div>
+<div id="tooltip" class="tooltip"></div>
+<div class="info-panel" id="status">Loading xCS Layout...</div>
+<svg id="viewport">
+    <g id="main-group">
+        <g id="area-layer"></g>
+        <g id="eqp-layer"></g>
+        <g id="unit-layer"></g>
+        <g id="command-layer"></g>
+    </g>
+</svg>
 
-<footer data-reveal>데이터 출처: XCS_FACTORYDEFINE(레이아웃 정의 — zoneId·좌표·크기·타입·격자) · XCS_FACTORY_VIEW(실시간 상태) — 본 페이지는 목업 시뮬레이션(2초 주기 랜덤 상태) · 실서비스 연동 시 fetchFactoryViewMock()을 실제 조회 API로 교체 · 문의: 생산시스템팀</footer>
-</div>
-<div class="tip" id="tip"></div>
 <script>
-/* ══ XCS_FACTORYDEFINE 모사 — 구역(Zone) + 유닛 레이아웃 정의 (좌표·크기는 % 값) ══ */
-const factoryDefine = [
-  { zoneId:'AM-2F', name:'ActiveMaterial_2F', x:0.5, y:1,   w:24,  h:38, units:[
-    { unitId:'STK-2F-A',  type:'STK',  x:2,  y:4,  w:16, h:92, cols:3, rows:10 },
-    { unitId:'STK-2F-B',  type:'STK',  x:20, y:4,  w:16, h:92, cols:3, rows:10 },
-    { unitId:'PROC-2F-MX1', type:'PROC', x:40, y:6,  w:22, h:38, cols:4, rows:3 },
-    { unitId:'PROC-2F-MX2', type:'PROC', x:40, y:52, w:22, h:38, cols:4, rows:3 },
-    { unitId:'CNV-2F-T1',  type:'CNV',  x:66, y:18, w:32, h:9,  cols:8, rows:1 },
-    { unitId:'CNV-2F-T2',  type:'CNV',  x:66, y:48, w:32, h:9,  cols:8, rows:1 },
-    { unitId:'BUF-2F-01',  type:'BUF',  x:66, y:31, w:14, h:13, cols:3, rows:2 },
-    { unitId:'BUF-2F-02',  type:'BUF',  x:66, y:61, w:14, h:13, cols:3, rows:2 }
-  ]},
-  { zoneId:'AM-1F', name:'ActiveMaterial_1F', x:0.5, y:41,  w:24,  h:58, units:[
-    { unitId:'STK-1F-A',  type:'STK',  x:2,  y:4,  w:16, h:92, cols:3, rows:10 },
-    { unitId:'STK-1F-B',  type:'STK',  x:20, y:4,  w:16, h:92, cols:3, rows:10 },
-    { unitId:'PROC-1F-KL', type:'PROC', x:40, y:4,  w:24, h:44, cols:5, rows:4 },
-    { unitId:'PROC-1F-CL', type:'PROC', x:40, y:52, w:24, h:44, cols:5, rows:4 },
-    { unitId:'CNV-1F-T1',  type:'CNV',  x:68, y:16, w:30, h:9,  cols:8, rows:1 },
-    { unitId:'CNV-1F-T2',  type:'CNV',  x:68, y:46, w:30, h:9,  cols:8, rows:1 },
-    { unitId:'BUF-1F-01',  type:'BUF',  x:68, y:29, w:14, h:13, cols:3, rows:2 },
-    { unitId:'BUF-1F-02',  type:'BUF',  x:68, y:59, w:14, h:13, cols:3, rows:2 }
-  ]},
-  { zoneId:'AMHS-C', name:'AMHS_중앙반송', x:26, y:1, w:47, h:38, units:[
-    { unitId:'CNV-C-01', type:'CNV', x:4,  y:26, w:92, h:11, cols:12, rows:1 },
-    { unitId:'CNV-C-02', type:'CNV', x:4,  y:52, w:92, h:11, cols:12, rows:1 },
-    { unitId:'BUF-C-01',  type:'BUF', x:28, y:68, w:20, h:22, cols:4, rows:2 },
-    { unitId:'BUF-C-02',  type:'BUF', x:52, y:68, w:20, h:22, cols:4, rows:2 }
-  ]},
-  { zoneId:'EL-1F', name:'Electrode_1F', x:26, y:41, w:23, h:58, units:[
-    { unitId:'PROC-EL-CT1', type:'PROC', x:2,  y:3,  w:20, h:28, cols:4, rows:3 },
-    { unitId:'PROC-EL-CT2', type:'PROC', x:2,  y:36, w:20, h:28, cols:4, rows:3 },
-    { unitId:'PROC-EL-CT3', type:'PROC', x:2,  y:69, w:20, h:28, cols:4, rows:3 },
-    { unitId:'CNV-EL-T1',  type:'CNV', x:26, y:8,  w:30, h:7,  cols:8, rows:1 },
-    { unitId:'CNV-EL-T2',  type:'CNV', x:26, y:29, w:30, h:7,  cols:8, rows:1 },
-    { unitId:'CNV-EL-T3',  type:'CNV', x:26, y:50, w:30, h:7,  cols:8, rows:1 },
-    { unitId:'CNV-EL-T4',  type:'CNV', x:26, y:71, w:30, h:7,  cols:8, rows:1 },
-    { unitId:'CNV-EL-T5',  type:'CNV', x:60, y:4,  w:7,  h:88, cols:1, rows:10 },
-    { unitId:'STK-EL-01',  type:'STK', x:70, y:3,  w:14, h:44, cols:3, rows:6 },
-    { unitId:'STK-EL-02',  type:'STK', x:70, y:53, w:14, h:44, cols:3, rows:6 },
-    { unitId:'BUF-EL-01',  type:'BUF', x:86, y:20, w:12, h:15, cols:3, rows:2 },
-    { unitId:'BUF-EL-02',  type:'BUF', x:86, y:52, w:12, h:15, cols:3, rows:2 }
-  ]},
-  { zoneId:'AS-1F', name:'Assembly_1F', x:51, y:41, w:22, h:58, units:[
-    { unitId:'PROC-AS-SW1', type:'PROC', x:2,  y:3,  w:22, h:28, cols:5, rows:3 },
-    { unitId:'PROC-AS-SW2', type:'PROC', x:2,  y:37, w:22, h:28, cols:5, rows:3 },
-    { unitId:'PROC-AS-SW3', type:'PROC', x:2,  y:71, w:22, h:26, cols:5, rows:3 },
-    { unitId:'CNV-AS-T1',  type:'CNV', x:28, y:10, w:26, h:7,  cols:7, rows:1 },
-    { unitId:'CNV-AS-T2',  type:'CNV', x:28, y:40, w:26, h:7,  cols:7, rows:1 },
-    { unitId:'CNV-AS-T3',  type:'CNV', x:28, y:70, w:26, h:7,  cols:7, rows:1 },
-    { unitId:'STK-AS-01',  type:'STK', x:58, y:3,  w:18, h:46, cols:4, rows:6 },
-    { unitId:'BUF-AS-01',  type:'BUF', x:58, y:55, w:18, h:17, cols:4, rows:2 },
-    { unitId:'PROC-AS-IV', type:'PROC', x:80, y:3,  w:18, h:44, cols:4, rows:4 },
-    { unitId:'PROC-AS-MS', type:'PROC', x:80, y:53, w:18, h:44, cols:4, rows:4 }
-  ]},
-  { zoneId:'F-2F', name:'Formation_2F', x:74.5, y:1, w:25, h:38, units:[
-    { unitId:'STK-F2-A', type:'STK', x:2,  y:3, w:30, h:72, cols:5, rows:12 },
-    { unitId:'STK-F2-B', type:'STK', x:34, y:3, w:30, h:72, cols:5, rows:12 },
-    { unitId:'STK-F2-C', type:'STK', x:66, y:3, w:30, h:72, cols:5, rows:12 },
-    { unitId:'CNV-F2-T1', type:'CNV', x:2,  y:79, w:94, h:8, cols:12, rows:1 },
-    { unitId:'CNV-F2-T2', type:'CNV', x:2,  y:90, w:94, h:8, cols:12, rows:1 }
-  ]},
-  { zoneId:'F-1F', name:'Formation_1F', x:74.5, y:41, w:25, h:58, units:[
-    { unitId:'STK-F1-A', type:'STK', x:2,  y:3, w:30, h:72, cols:5, rows:12 },
-    { unitId:'STK-F1-B', type:'STK', x:34, y:3, w:30, h:72, cols:5, rows:12 },
-    { unitId:'STK-F1-C', type:'STK', x:66, y:3, w:30, h:72, cols:5, rows:12 },
-    { unitId:'PROC-F1-CH1', type:'PROC', x:2,  y:79, w:30, h:19, cols:6, rows:2 },
-    { unitId:'PROC-F1-CH2', type:'PROC', x:34, y:79, w:30, h:19, cols:6, rows:2 },
-    { unitId:'PROC-F1-CH3', type:'PROC', x:66, y:79, w:30, h:19, cols:6, rows:2 }
-  ]}
-];
-const STATUS = {
-  RUN:  { cls:'s-run',  label:'정상' },
-  USE:  { cls:'s-use',  label:'점유' },
-  ERR:  { cls:'s-err',  label:'에러' },
-  IDLE: { cls:'s-idle', label:'빈/대기' }
-};
-const $ = id => document.getElementById(id);
-const map = $('map'), tip = $('tip');
-const zones = [], unitIndex = {}, portEls = {}, view = {};   // view = XCS_FACTORY_VIEW 모사 { portId: status }
+    // --- [DATA SECTION] ---
+    const AREAS = {
+        'ActiveMaterial_1F': [1,64,30,71], 'ActiveMaterial_2F': [1,1,30,63], 'ActiveMaterial_3F': [31,1,30,134],
+        'Assembly_1F': [61,64,110,71], 'Electrode_1F': [61,64,69,63], 'Formation_1F': [171,64,90,71], 'Formation_2F': [141,1,120,63]
+    };
 
-/* ══ DOM 생성 — factoryDefine 기반 (구역 → 유닛 → 포트) ══ */
-factoryDefine.forEach(z => {
-  const zEl = document.createElement('div');
-  zEl.className = 'zone';
-  zEl.style.cssText = `left:${z.x}%;top:${z.y}%;width:${z.w}%;height:${z.h}%`;
-  zEl.innerHTML = `<div class="zlab"><span class="zled"></span>${z.zoneId} · ${z.name}<span class="zstat" data-zstat></span></div>`;
-  const body = document.createElement('div');
-  body.className = 'zbody';
-  z.units.forEach(u => {
-    const el = document.createElement('div');
-    el.className = 'unit';
-    el.style.cssText = `left:${u.x}%;top:${u.y}%;width:${u.w}%;height:${u.h}%`;
-    el.innerHTML = `<div class="ulab"><span class="uled"></span>${u.unitId}<span class="utype">${u.type}</span></div>`;
-    const grid = document.createElement('div');
-    grid.className = 'ports';
-    grid.style.gridTemplateColumns = `repeat(${u.cols},1fr)`;
-    for (let r = 0; r < u.rows; r++) for (let c = 0; c < u.cols; c++) {
-      const p = document.createElement('div');
-      const pid = `${u.unitId}-P${String(r * u.cols + c + 1).padStart(2, '0')}`;
-      p.className = 'pcell';
-      p.dataset.port = pid;
-      p.dataset.unit = u.unitId;
-      p.dataset.zone = z.zoneId;
-      grid.appendChild(p);
-      portEls[pid] = p;
+    // 159개 전체 EQP 정보 [Area, Type, X, Y, W, H]
+    const EQPS = {
+        'IRX01CNV0100':['ActiveMaterial_1F','CCS',4,14,8,13], 'IRX01MRS0100':['ActiveMaterial_1F','SCS',5,27,3,16], 'IRX01MRS0200':['ActiveMaterial_1F','SCS',9,27,3,16],
+        'IMA01LIF0100':['ActiveMaterial_2F','CCS',14,20,1,3], 'IMC01CNB0100':['ActiveMaterial_2F','BCS',21,27,2,16], 'IMC01CNB0200':['ActiveMaterial_2F','BCS',21,44,2,16],
+        'IMC01CSB0100':['ActiveMaterial_2F','BCS',16,30,2,1], 'IMC01CSB0200':['ActiveMaterial_2F','BCS',16,39,2,1], 'IMC01CSB0300':['ActiveMaterial_2F','BCS',16,48,2,1],
+        'IMC01CSB0400':['ActiveMaterial_2F','BCS',16,57,2,1], 'IMC01LIF0100':['ActiveMaterial_2F','CCS',14,25,1,3], 'IRX01CNV0200':['ActiveMaterial_2F','CCS',5,18,7,9],
+        'IMA01AWB0100':['ActiveMaterial_3F','BCS',16,56,5,6], 'IMA01AWB0200':['ActiveMaterial_3F','BCS',23,45,2,18], 'IMA01AWB0300':['ActiveMaterial_3F','BCS',16,46,5,6],
+        'IMA01AWB0400':['ActiveMaterial_3F','BCS',16,37,5,6], 'IMA01AWB0500':['ActiveMaterial_3F','BCS',23,26,2,18], 'IMA01AWB0600':['ActiveMaterial_3F','BCS',16,27,5,6],
+        'IMA01AWB0700':['ActiveMaterial_3F','BCS',16,18,5,6], 'IMA01AWB0800':['ActiveMaterial_3F','BCS',23,7,2,18], 'IMA01AWB0900':['ActiveMaterial_3F','BCS',16,8,5,6],
+        'IMA01LIF0100':['ActiveMaterial_3F','CCS',7,63,1,3], 'IMA01PIB0100':['ActiveMaterial_3F','BCS',4,50,10,2], 'IMA01PIB0200':['ActiveMaterial_3F','BCS',4,35,10,2],
+        'IMA01PIB0300':['ActiveMaterial_3F','BCS',4,29,10,3], 'IMA01PIB0400':['ActiveMaterial_3F','BCS',4,17,10,3], 'IMC01AWB0100':['ActiveMaterial_3F','BCS',16,73,5,6],
+        'IMC01AWB0200':['ActiveMaterial_3F','BCS',23,70,2,20], 'IMC01AWB0300':['ActiveMaterial_3F','BCS',16,81,5,7], 'IMC01AWB0400':['ActiveMaterial_3F','BCS',16,94,5,7],
+        'IMC01AWB0500':['ActiveMaterial_3F','BCS',23,92,2,20], 'IMC01AWB0600':['ActiveMaterial_3F','BCS',16,103,5,7], 'IMC01AWB0700':['ActiveMaterial_3F','BCS',16,115,5,7],
+        'IMC01AWB0800':['ActiveMaterial_3F','BCS',23,114,2,9], 'IMC01LIF0100':['ActiveMaterial_3F','CCS',7,68,1,3], 'IMC01PIB0100':['ActiveMaterial_3F','BCS',6,81,7,6],
+        'IMC01PIB0200':['ActiveMaterial_3F','BCS',6,94,7,6], 'IMC01PIB0300':['ActiveMaterial_3F','BCS',6,103,7,6], 'IMC01PIB0400':['ActiveMaterial_3F','BCS',6,115,7,6],
+        'IAE01CNV0500':['Assembly_1F','CCS',90,30,5,15], 'IAE01JTB0100':['Assembly_1F','BCS',75,61,2,10], 'IAE01JTB0200':['Assembly_1F','BCS',78,50,2,5],
+        'IAE01JTB0300':['Assembly_1F','BCS',75,50,2,10], 'IAE01JTB0400':['Assembly_1F','BCS',59,69,10,1], 'IAE01JTB0500':['Assembly_1F','BCS',48,69,10,1],
+        'IAE01JTB0600':['Assembly_1F','BCS',34,69,13,1], 'IAE01JTB0700':['Assembly_1F','BCS',16,69,17,1], 'IAE01JTB0800':['Assembly_1F','BCS',5,69,10,1],
+        'IAE01MAS0500':['Assembly_1F','SCS',92,28,15,3], 'IAE01MAS0600':['Assembly_1F','SCS',92,31,15,3], 'IAE01MAS0700':['Assembly_1F','SCS',92,34,15,3],
+        'IAE01MAS0800':['Assembly_1F','SCS',92,37,15,3], 'IAE01MAS0900':['Assembly_1F','SCS',92,40,15,3], 'IAE02JTB0100':['Assembly_1F','BCS',75,39,2,10],
+        'IAE02JTB0200':['Assembly_1F','BCS',78,39,2,10], 'IAE02JTB0300':['Assembly_1F','BCS',59,66,10,1], 'IAE02JTB0400':['Assembly_1F','BCS',48,66,10,1],
+        'IAE02JTB0500':['Assembly_1F','BCS',34,66,13,1], 'IAE02JTB0600':['Assembly_1F','BCS',16,66,17,1], 'IAE03JTB0100':['Assembly_1F','BCS',75,24,2,10],
+        'IAE03JTB0200':['Assembly_1F','BCS',78,24,2,10], 'IAE03JTB0300':['Assembly_1F','BCS',78,13,2,10], 'IAE04JTB0100':['Assembly_1F','BCS',75,2,2,10],
+        'IAE04JTB0200':['Assembly_1F','BCS',78,2,2,10], 'IAE04JTB0300':['Assembly_1F','BCS',75,13,2,10], 'IEA01FPS0100':['Electrode_1F','SCS',10,29,8,3],
+        'IEA01LIF0100':['Electrode_1F','CCS',5,30,5,2], 'IEA01PRS0100':['Electrode_1F','SCS',59,2,4,29], 'IEA01PRS0200':['Electrode_1F','SCS',64,17,3,14],
+        'IEA01PRS0300':['Electrode_1F','SCS',64,2,3,14], 'IEA01ROS0100':['Electrode_1F','SCS',21,29,12,3], 'IEA01RSB0100':['Electrode_1F','BCS',40,11,1,3],
+        'IEA01SRS0100':['Electrode_1F','SCS',41,2,4,29], 'IEA01SRS0200':['Electrode_1F','SCS',46,17,3,14], 'IEA01SRS0300':['Electrode_1F','SCS',46,2,3,14],
+        'IEA02RSB0100':['Electrode_1F','BCS',34,30,5,1], 'IEA03RSB0100':['Electrode_1F','BCS',40,6,1,3], 'IEC01FPS0100':['Electrode_1F','SCS',10,33,8,3],
+        'IEC01LIF0100':['Electrode_1F','CCS',5,33,5,2], 'IEC01PRS0100':['Electrode_1F','SCS',59,34,4,29], 'IEC01PRS0200':['Electrode_1F','SCS',64,34,3,14],
+        'IEC01PRS0300':['Electrode_1F','SCS',64,49,3,14], 'IEC01ROS0100':['Electrode_1F','SCS',21,33,12,3], 'IEC01RSB0100':['Electrode_1F','BCS',40,54,1,3],
+        'IEC01SRS0100':['Electrode_1F','SCS',41,34,4,29], 'IEC01SRS0200':['Electrode_1F','SCS',46,34,3,14], 'IEC01SRS0300':['Electrode_1F','SCS',46,49,3,14],
+        'IEC02RSB0100':['Electrode_1F','BCS',34,34,5,1], 'IEC03RSB0100':['Electrode_1F','BCS',40,48,1,3], 'IDM03MBC0100':['Formation_1F','CCS',60,8,14,21],
+        'IDM03MBC0200':['Formation_1F','CCS',74,12,14,16], 'IDM03MSS0100':['Formation_1F','SCS',67,9,3,15], 'IDM03MSS0200':['Formation_1F','SCS',70,9,3,15],
+        'IDM03MSS0300':['Formation_1F','SCS',74,9,3,15], 'IDM03MSS0400':['Formation_1F','SCS',77,9,3,15], 'IFF01AGC0100':['Formation_1F','SCS',23,45,15,3],
+        'IFF01AGH0100':['Formation_1F','SCS',8,45,15,3], 'IFF01AGN0100':['Formation_1F','SCS',2,48,36,3], 'IFF01AGN0200':['Formation_1F','SCS',2,51,36,3],
+        'IFF01AGN0300':['Formation_1F','SCS',8,54,30,3], 'IFF01AGN0400':['Formation_1F','SCS',8,57,30,3], 'IFF01AGN0500':['Formation_1F','SCS',8,60,30,3],
+        'IFF01AGN0600':['Formation_1F','SCS',8,63,30,3], 'IFF01AGN0700':['Formation_1F','SCS',8,66,30,3], 'IFF01CDS1100':['Formation_1F','SCS',8,43,30,2],
+        'IFF01CDS1200':['Formation_1F','SCS',8,41,30,2], 'IFF01CNV1100':['Formation_1F','CCS',45,34,5,4], 'IFF01CNV1200':['Formation_1F','CCS',45,38,5,4],
+        'IFF03AGC0100':['Formation_1F','SCS',23,23,15,3], 'IFF03AGH0100':['Formation_1F','SCS',8,23,15,3], 'IFF03AGN0100':['Formation_1F','SCS',2,20,36,3],
+        'IFF03AGN0200':['Formation_1F','SCS',2,17,36,3], 'IFF03AGN0300':['Formation_1F','SCS',8,14,30,3], 'IFF03AGN0400':['Formation_1F','SCS',8,11,30,3],
+        'IFF03AGN0500':['Formation_1F','SCS',8,8,30,3], 'IFF03CDS1100':['Formation_1F','SCS',8,28,30,2], 'IFF03CDS1200':['Formation_1F','SCS',8,26,30,2],
+        'IFF01AGC0100':['Formation_2F','SCS',53,29,15,3], 'IFF01AGH0100':['Formation_2F','SCS',38,29,15,3], 'IFF01AGN0100':['Formation_2F','SCS',32,34,36,3],
+        'IFF01AGN0200':['Formation_2F','SCS',32,37,36,3], 'IFF01AGN0300':['Formation_2F','SCS',38,44,30,3], 'IFF01AGN0400':['Formation_2F','SCS',38,47,30,3],
+        'IFF01AGN0500':['Formation_2F','SCS',38,52,30,3], 'IFF01AGN0600':['Formation_2F','SCS',38,55,30,3], 'IFF01AGN0700':['Formation_2F','SCS',38,60,30,3],
+        'IFF01CDS1100':['Formation_2F','SCS',38,26,30,2], 'IFF01CDS1200':['Formation_2F','SCS',38,24,30,2], 'IFF01CNV0100':['Formation_2F','CCS',5,25,4,5],
+        'IFF01CNV0200':['Formation_2F','CCS',9,24,9,14], 'IFF01CNV0300':['Formation_2F','CCS',19,34,11,5], 'IFF01CNV0400':['Formation_2F','CCS',30,34,2,6],
+        'IFF01CNV0500':['Formation_2F','CCS',75,31,22,11], 'IFF01CNV0600':['Formation_2F','CCS',77,47,20,14], 'IFF01CNV0700':['Formation_2F','CCS',81,42,7,17],
+        'IFF01CNV0800':['Formation_2F','CCS',68,28,20,13], 'IFF01CNV0900':['Formation_2F','CCS',68,41,14,14], 'IFF01CNV1000':['Formation_2F','CCS',68,55,14,8],
+        'IFF01CNV1300':['Formation_2F','CCS',31,40,5,23], 'IFF01CNV1400':['Formation_2F','CCS',16,24,7,12], 'IFF01CNV1500':['Formation_2F','CCS',13,38,15,2],
+        'IFF03AGC0100':['Formation_2F','SCS',53,17,15,3], 'IFF03AGH0100':['Formation_2F','SCS',38,17,15,3], 'IFF03AGN0100':['Formation_2F','SCS',32,14,36,3],
+        'IFF03AGN0200':['Formation_2F','SCS',32,11,36,3], 'IFF03AGN0300':['Formation_2F','SCS',38,8,30,3], 'IFF03AGN0400':['Formation_2F','SCS',38,5,30,3],
+        'IFF03AGN0500':['Formation_2F','SCS',38,2,30,3], 'IFF03CDS1100':['Formation_2F','SCS',38,22,30,2], 'IFF03CDS1200':['Formation_2F','SCS',38,20,30,2],
+        'IFF03CNV0100':['Formation_2F','CCS',3,6,4,5], 'IFF03CNV0200':['Formation_2F','CCS',7,5,8,10], 'IFF03CNV0300':['Formation_2F','CCS',15,13,15,4],
+        'IFF03CNV0400':['Formation_2F','CCS',30,11,2,6], 'IFF03CNV0500':['Formation_2F','CCS',70,12,10,10], 'IFF03CNV0600':['Formation_2F','CCS',86,13,2,8],
+        'IFF03CNV0700':['Formation_2F','CCS',70,4,23,7],
+    };
+
+    // UNIT 데이터 압축 (EQPID: UNITID,X,Y,W,H;...)
+    const U_RAW = {
+        'IFF01CNV0500': 'ABP1701,3,7,1,1;ABP1702,4,7,1,1;ABP1703,5,7,1,1;ABP1704,6,7,1,1;ABP1705,7,7,1,1;ABP1706,8,7,1,1;ABP1707,9,7,1,1;ABP1708,10,7,1,1;ABP1709,11,7,1,1;ABP1710,12,7,1,1;ABP1711,13,7,1,1;ABP1712,14,7,1,1;ABP1713,15,7,1,1;ABP1714,16,7,1,1;ABP1715,17,7,1,1;ABP1716,18,7,1,1;ABP1717,19,7,1,1;ABP1718,20,7,1,1;ABP1719,21,7,1,1;ABP1720,22,7,1,1;ABP1721,3,10,1,1;ABP1722,4,10,1,1;ABP1723,5,10,1,1;ABP1724,6,10,1,1;ABP1725,7,10,1,1;ABP1726,8,10,1,1;ABP1727,9,10,1,1;ABP1728,10,10,1,1;ABP1729,11,10,1,1;ABP1730,12,10,1,1;ABP1731,13,10,1,1;ABP1732,13,8,1,2;ABP1734,10,11,1,1;ABP1736,16,6,1,1;ABP1737,16,5,1,1;ABP1738,16,4,1,1;ABP1739,16,3,1,1;ABP1740,16,2,1,1;ABP1742,18,6,1,1;ABP1743,18,5,1,1;ABP1744,18,4,1,1;ABP1745,18,3,1,1;ABP1746,18,2,1,1;ABP1748,20,6,1,1;ABP1749,20,5,1,1;ABP1750,20,4,1,1;ABP1751,20,3,1,1;ABP1752,20,2,1,1;ABP1754,22,6,1,1;ABP1755,22,5,1,1;ABP1756,22,4,1,1;ABP1757,22,3,1,1;ABP1758,22,2,1,1;ABP1760,2,10,1,1;ABP1761,2,8,1,2;ABP1762,2,7,1,1;ABP1763,1,7,1,1;ABP1764,1,8,1,2;ABP1765,1,10,1,1;ABP1766,9,9,1,1;ABP1768,11,9,1,1;MIP20,9,11,1,1;MOP20,11,11,1,1;UOP21,16,1,1,1;UOP22,18,1,1,1;UOP23,20,1,1,1;UOP24,22,1,1,1',
+        'IFF01CNV0700': 'ABP1902,1,17,1,1;ABP1903,2,17,1,1;ABP1904,3,17,1,1;ABP1905,4,17,1,1;ABP1906,5,17,1,1;ABP1908,1,15,1,1;ABP1909,2,15,1,1;ABP1910,3,15,1,1;ABP1911,4,15,1,1;ABP1912,5,15,1,1;ABP1914,1,13,1,1;ABP1915,2,13,1,1;ABP1916,3,13,1,1;ABP1917,4,13,1,1;ABP1918,5,13,1,1;ABP1920,1,11,1,1;ABP1921,2,11,1,1;ABP1922,3,11,1,1;ABP1923,4,11,1,1;ABP1924,5,11,1,1;ABP1926,1,9,1,1;ABP1927,2,9,1,1;ABP1928,3,9,1,1;ABP1929,4,9,1,1;ABP1930,5,9,1,1;ABP1931,6,17,1,1;ABP1932,6,16,1,1;ABP1933,6,15,1,1;ABP1934,6,14,1,1;ABP1935,6,13,1,1;ABP1936,6,12,1,1;ABP1937,6,11,1,1;ABP1938,6,10,1,1;ABP1939,6,9,1,1;ABP1940,6,8,1,1;ABP1941,6,6,1,2;ABP1942,6,4,1,2;ABP1943,6,3,1,1;ABP1946,5,6,1,1;ABP1947,4,6,1,1;ABP1948,3,6,1,1;ABP1949,2,6,1,1;ABP1950,1,6,1,1;ABP1957,5,3,1,1;ABP1958,4,3,1,1;ABP1960,3,3,1,1;ABP1961,2,3,1,1;ABP1962,1,3,1,1;ABP1964,3,1,1,1;ABP1966,5,16,1,1;ABP1968,1,16,1,1;ABP1970,1,14,1,1;ABP1972,5,14,1,1;ABP1974,1,12,1,1;ABP1976,5,12,1,1;ABP1978,1,10,1,1;ABP1980,5,10,1,1;ABP1982,1,8,1,1;ABP1984,5,8,1,1;ABP1986,4,2,1,1;ABP1988,2,2,1,1;ABP1994,4,16,1,1;ABP1995,4,14,1,1;ABP1996,4,12,1,1;ABP1997,4,10,1,1;ABP1998,4,8,1,1;ABP1999,3,2,1,1;MIP20,2,1,1,1;MOP20,4,1,1,1;LIP20,23,5,1,1;LIP21,2,1,1,1;LIP22,5,1,1,1;LIP23,8,1,1,1;LIP24,11,1,1,1;LIP25,14,1,1,1;UOP20,23,3,1,1;UOP21,16,1,1,1;UOP22,18,1,1,1;UOP23,21,2,1,1',
+        'IFF01CNV0800': 'ABP2801,2,2,1,2;ABP2802,2,4,1,1;ABP2803,2,5,1,1;ABP2804,2,6,1,1;ABP2805,2,7,1,2;ABP2806,2,9,1,1;ABP2807,2,10,1,1;ABP2808,2,11,1,3;ABP2815,3,9,1,1;ABP2816,3,10,1,1;ABP2817,4,13,1,1;ABP2818,4,11,1,2;ABP2819,4,10,1,1;ABP2820,4,9,1,1;ABP2821,4,7,1,2;ABP2822,5,7,1,1;ABP2823,6,7,1,1;ABP2824,7,7,1,1;ABP2825,8,7,1,1;ABP2826,9,7,1,1;ABP2827,10,7,1,1;ABP2828,11,7,1,1;ABP2829,7,6,1,1;ABP2830,7,5,1,1;ABP2832,8,6,1,1;ABP2833,8,5,1,1;ABP2835,10,6,1,1;ABP2836,10,5,1,1;ABP2838,11,6,1,1;ABP2839,11,5,1,1;ABP2842,20,5,1,1;ABP2843,20,6,1,1;ABP2844,20,7,1,1;ABP2846,18,5,1,1;ABP2847,18,6,1,1;ABP2848,18,7,1,1;ABP2849,20,8,1,2;ABP2850,19,9,1,1;ABP2851,18,8,1,2;ABP2852,17,9,1,1;ABP2853,16,9,1,1;ABP2854,15,9,1,1;ABP2855,14,9,1,1;ABP2856,13,9,1,1;ABP2857,12,9,1,1;ABP2858,11,9,1,1;ABP2859,10,9,1,1;ABP2860,9,9,1,1;ABP2861,8,9,1,1;ABP2862,7,9,1,1;ABP2863,6,9,1,1;ABP2864,5,9,1,1;ABP2865,5,10,1,1;ABP2866,6,10,1,1;ABP2867,7,10,1,1;ABP2868,5,13,1,1;ABP2869,6,13,1,1;ABP2870,7,13,1,1;ABP2872,2,1,1,1;LIP21,1,4,1,1;LIP22,1,7,1,1;LIP23,1,10,1,1;LIP24,18,4,1,1;LIP25,20,4,1,1;LIP26,3,1,1,1;UOP21,1,2,1,1;UOP22,1,9,1,1;UOP23,1,12,1,1;UOP24,7,4,1,1;UOP25,8,4,1,1;UOP26,10,4,1,1;UOP27,11,4,1,1',
+        'IFF01CNV0900': 'ABP2901,2,1,1,2;ABP2902,2,3,1,1;ABP2903,2,4,1,2;ABP2904,2,6,1,1;ABP2905,2,7,1,2;ABP2906,2,9,1,1;ABP2907,2,10,1,1;ABP2908,2,11,1,1;ABP2909,2,12,1,2;ABP2910,2,14,1,1;ABP2917,3,4,1,1;ABP2918,3,6,1,1;ABP2919,3,7,1,1;ABP2920,3,9,1,1;ABP2921,3,12,1,1;ABP2922,3,14,1,1;ABP2923,4,14,1,1;ABP2924,4,12,1,2;ABP2925,4,11,1,1;ABP2926,4,10,1,1;ABP2927,4,9,1,1;ABP2928,4,7,1,2;ABP2929,4,6,1,1;ABP2930,4,4,1,2;ABP2931,4,3,1,1;ABP2932,4,1,1,2;ABP2933,8,1,1,2;ABP2934,8,3,1,1;ABP2935,8,4,1,2;ABP2936,8,6,1,1;ABP2937,8,7,1,2;ABP2938,8,9,1,1;ABP2939,8,10,1,1;ABP2940,8,11,1,1;ABP2941,8,12,1,2;ABP2942,8,14,1,1;ABP2943,9,14,1,1;ABP2944,9,13,1,1;ABP2945,9,12,1,1;ABP2946,9,11,1,1;ABP2947,9,10,1,1;ABP2948,9,9,1,1;ABP2949,9,7,1,2;ABP2950,9,6,1,1;ABP2951,9,4,1,2;ABP2952,9,3,1,1;ABP2953,9,1,1,2;ABP2954,7,7,1,1;ABP2955,6,7,1,1;ABP2956,5,7,1,1;ABP2957,7,12,1,1;ABP2958,6,12,1,1;ABP2959,5,12,1,1;ABP2960,5,14,1,1;ABP2961,6,14,1,1;ABP2962,7,14,1,1;ABP2963,10,14,1,1;ABP2964,11,14,1,1;ABP2965,12,14,1,1;ABP2966,13,14,1,1;ABP2967,10,12,1,1;ABP2968,11,12,1,1;ABP2969,12,12,1,1;ABP2970,13,12,1,1;ABP2971,10,10,1,1;ABP2972,11,10,1,1;ABP2973,12,10,1,1;ABP2974,13,10,1,1;ABP2975,13,7,1,1;ABP2976,12,7,1,1;ABP2977,11,7,1,1;ABP2978,10,7,1,1;ABP2979,13,4,1,1;ABP2980,12,4,1,1;ABP2981,11,4,1,1;ABP2982,10,4,1,1;LIP21,1,6,1,1;LIP22,1,9,1,1;LIP23,1,14,1,1;MBP21,10,3,1,1;MBP22,10,2,1,1;UOP21,1,4,1,1;UOP22,1,7,1,1;UOP23,1,12,1,1',
+        'IFF01CNV1000': 'ABP3001,2,1,1,1;ABP3002,2,2,1,1;ABP3003,2,3,1,1;ABP3004,2,4,1,1;ABP3005,2,5,1,1;ABP3006,2,6,1,2;ABP3007,2,8,1,1;ABP3012,3,3,1,1;ABP3013,3,8,1,1;ABP3014,4,8,1,1;ABP3015,4,6,1,2;ABP3016,4,5,1,1;ABP3017,4,4,1,1;ABP3018,4,3,1,1;ABP3019,4,2,1,1;ABP3020,4,1,1,1;ABP3021,5,6,1,1;ABP3022,6,6,1,1;ABP3023,7,6,1,1;ABP3024,8,1,1,1;ABP3025,8,2,1,1;ABP3026,8,3,1,2;ABP3027,8,5,1,1;ABP3028,8,6,1,1;ABP3029,9,6,1,1;ABP3030,9,5,1,1;ABP3031,9,4,1,1;ABP3032,9,3,1,1;ABP3033,9,2,1,1;ABP3034,9,1,1,1;ABP3035,10,4,1,1;ABP3036,11,4,1,1;ABP3037,12,4,1,1;ABP3038,13,4,1,1;ABP3039,10,2,1,1;ABP3040,11,2,1,1;ABP3041,12,2,1,1;ABP3042,13,2,1,1;LIP21,1,3,1,1;LIP22,1,8,1,1;UOP21,1,1,1,1;UOP22,1,6,1,1',
+    };
+
+    // --- [LOGIC SECTION] ---
+    const S = 13; // Grid Step
+    const PAD = 1.5;
+    const viewport = document.getElementById('viewport');
+    const mainGroup = document.getElementById('main-group');
+    const tooltip = document.getElementById('tooltip');
+    const statusPanel = document.getElementById('status');
+
+    let scale = 1.0;
+    let offsetX = 0, offsetY = 0;
+    let isDragging = false;
+    let lastMousePos = { x: 0, y: 0 };
+
+    function getGlobalPos(areaId, eqpX, unitX) {
+        const area = AREAS[areaId];
+        return {
+            x: (area[0] + (eqpX - 1) + (unitX - 1)) * S + PAD,
+            y: (area[1] + (eqpX - 1) + (unitX - 1)) * S + PAD // simplified Y for logic consistency
+        };
     }
-    el.appendChild(grid);
-    body.appendChild(el);
-    unitIndex[u.unitId] = { def: u, el: el, zone: z.zoneId, ports: u.cols * u.rows };
-  });
-  zEl.appendChild(body);
-  map.appendChild(zEl);
-  zones.push({ def: z, el: zEl, stat: zEl.querySelector('[data-zstat]') });
-});
 
-/* ══ XCS_FACTORY_VIEW 조회 모사 ══ */
-function fetchFactoryViewMock() {
-  const next = {};
-  for (const pid in portEls) {
-    const r = Math.random();
-    next[pid] = r < .52 ? 'RUN' : r < .78 ? 'USE' : r < .95 ? 'IDLE' : 'ERR';
-  }
-  return next;
-}
-
-/* ══ 실시간 상태 갱신 ══ */
-function updateRealtimeStatus() {
-  Object.assign(view, fetchFactoryViewMock());
-  let run = 0, use = 0, err = 0, idle = 0, errUnits = 0;
-  for (const pid in view) {
-    portEls[pid].className = 'pcell ' + STATUS[view[pid]].cls;
-    if (view[pid] === 'RUN') run++; else if (view[pid] === 'USE') use++;
-    else if (view[pid] === 'ERR') err++; else idle++;
-  }
-  /* 유닛 단위 집계 — 최악 상태로 테두리 갱신 */
-  const unitStats = {};
-  for (const uid in unitIndex) {
-    const u = unitIndex[uid];
-    let uErr = 0, uUse = 0, uRun = 0;
-    for (let i = 1; i <= u.ports; i++) {
-      const st = view[`${uid}-P${String(i).padStart(2, '0')}`];
-      if (st === 'ERR') uErr++; else if (st === 'USE') uUse++; else if (st === 'RUN') uRun++;
+    // EQP Y coordinate is actually based on AREA.Y + EQP.Y
+    function getGlobalCoord(areaId, eqpX, eqpY, unitX, unitY) {
+        const area = AREAS[areaId];
+        return {
+            x: (area[0] + (eqpX - 1) + (unitX - 1)) * S + PAD,
+            y: (area[1] + (eqpY - 1) + (unitY - 1)) * S + PAD
+        };
     }
-    const uStat = uErr > 0 ? 'ERR' : ((uRun + uUse) > 0 ? 'RUN' : 'IDLE');
-    if (uErr > 0) errUnits++;
-    u.el.className = 'unit u-' + uStat.toLowerCase();
-    unitStats[uid] = { zone: u.zone, err: uErr, use: uUse, run: uRun, ports: u.ports };
-  }
-  /* 구역 단위 집계 — 표 + 구역 LED */
-  const rows = zones.map(z => {
-    const zs = z.def.zoneId;
-    let zRun = 0, zUse = 0, zErr = 0, zIdle = 0, zPorts = 0, zUnits = 0;
-    for (const uid in unitStats) {
-      if (unitStats[uid].zone !== zs) continue;
-      zUnits++;
-      zPorts += unitStats[uid].ports;
-      zRun += unitStats[uid].run; zUse += unitStats[uid].use;
-      zErr += unitStats[uid].err;
-      zIdle += unitStats[uid].ports - unitStats[uid].run - unitStats[uid].use - unitStats[uid].err;
+
+    function render() {
+        const areaLayer = document.getElementById('area-layer');
+        const eqpLayer = document.getElementById('eqp-layer');
+        const unitLayer = document.getElementById('unit-layer');
+
+        // 1. Draw Areas
+        Object.entries(AREAS).forEach(([id, [x, y, w, h]]) => {
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("x", x * S);
+            rect.setAttribute("y", y * S);
+            rect.setAttribute("width", w * S);
+            rect.setAttribute("height", h * S);
+            rect.setAttribute("fill", "rgba(30, 41, 59, 0.3)");
+            rect.setAttribute("stroke", "#334155");
+            rect.setAttribute("stroke-dasharray", "4");
+            areaLayer.appendChild(rect);
+            
+            const text = document.createElementNS("http://www.w3.org/2000/svg", "text");
+            text.setAttribute("x", x * S + 5);
+            text.setAttribute("y", y * S + 15);
+            text.setAttribute("fill", "#64748b");
+            text.setAttribute("font-size", "12");
+            text.textContent = id;
+            areaLayer.appendChild(text);
+        });
+
+        // 2. Draw EQPs and Units
+        Object.entries(EQPS).forEach(([eqpId, [areaId, type, x, y, w, h]]) => {
+            const eqpColor = type === 'CCS' ? '#3b82f6' : (type === 'BCS' ? '#eab308' : '#22c55e');
+            
+            // EQP Box
+            const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+            rect.setAttribute("x", (AREAS[areaId][0] + x) * S);
+            rect.setAttribute("y", (AREAS[areaId][1] + y) * S);
+            rect.setAttribute("width", w * S);
+            rect.setAttribute("height", h * S);
+            rect.setAttribute("fill", "none");
+            rect.setAttribute("stroke", eqpColor);
+            rect.setAttribute("stroke-width", "2");
+            rect.setAttribute("rx", "2");
+            eqpLayer.appendChild(rect);
+
+            // Units
+            const unitsStr = U_RAW[eqpId];
+            if (unitsStr) {
+                unitsStr.split(';').forEach(uData => {
+                    const [uId, ux, uy, uw, uh] = uData.split(',');
+                    if (!uId) return;
+                    
+                    const gx = (AREAS[areaId][0] + (x - 1) + (parseInt(ux) - 1)) * S + PAD;
+                    const gy = (AREAS[areaId][1] + (y - 1) + (parseInt(uy) - 1)) * S + PAD;
+
+                    const uRect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    uRect.setAttribute("x", gx);
+                    uRect.setAttribute("y", gy);
+                    uRect.setAttribute("width", (parseInt(uw) * S) - 1);
+                    uRect.setAttribute("height", (parseInt(uh) * S) - 1);
+                    
+                    // Color by Unit ID
+                    let fill = "#f1f5f9";
+                    let stroke = "#64748b";
+                    if (uId.includes('LIP')) { fill = "#bbf7d0"; stroke = "#16a34a"; }
+                    else if (uId.includes('UOP')) { fill = "#fecaca"; stroke = "#dc2626"; }
+                    else if (uId.includes('MIP') || uId.includes('MOP')) { fill = "#e9d5ff"; stroke = "#7c3aed"; }
+                    
+                    uRect.setAttribute("fill", fill);
+                    uRect.setAttribute("stroke", stroke);
+                    uRect.setAttribute("stroke-width", "0.5");
+
+                    uRect.onmouseover = (e) => {
+                        tooltip.style.display = 'block';
+                        tooltip.innerHTML = `<strong>${eqpId}</strong><br>Unit: ${uId}<br>Pos: ${ux}, ${uy}`;
+                    };
+                    uRect.onmousemove = (e) => {
+                        tooltip.style.left = (e.pageX + 15) + 'px';
+                        tooltip.style.top = (e.pageY + 15) + 'px';
+                    };
+                    uRect.onmouseout = () => tooltip.style.display = 'none';
+
+                    unitLayer.appendChild(uRect);
+                });
+            }
+        });
+        
+        statusPanel.textContent = `xCS Layout Loaded: ${Object.keys(EQPS).length} EQPs, ${Object.values(U_RAW).join(';').split(';').length} Units`;
     }
-    z.el.classList.toggle('z-err', zErr > 0);
-    z.stat.textContent = zErr > 0 ? `ERR ${zErr}` : `${zRun + zUse}/${zPorts}`;
-    return { z, zUnits, zPorts, zRun, zUse, zErr, zIdle };
-  });
-  const total = run + use + err + idle;
-  $('m-run').textContent = run + use;
-  $('m-runpct').textContent = Math.round((run + use) / total * 100) + '%';
-  $('m-err').textContent = err;
-  $('m-errunit').textContent = errUnits;
-  $('m-use').textContent = use;
-  $('m-idle').textContent = idle;
-  $('tbody').innerHTML = rows.map(r => `<tr>
-    <td class="num">${r.z.def.zoneId} <span style="color:#8b96a8;font-family:Pretendard">${r.z.def.name}</span></td>
-    <td class="num">${r.zUnits}</td><td class="num">${r.zPorts}</td>
-    <td class="num" style="color:#38bdf8">${r.zRun}</td>
-    <td class="num" style="color:#a78bfa">${r.zUse}</td>
-    <td class="num" style="color:${r.zErr ? '#f87171' : '#8b96a8'}">${r.zErr}</td>
-    <td class="num" style="color:#8b96a8">${r.zIdle}</td>
-    <td class="num">${Math.round((r.zRun + r.zUse) / r.zPorts * 100)}%</td></tr>`).join('');
-  $('stamp').textContent = new Date().toLocaleTimeString('ko-KR', { hour12: false });
-}
 
-/* ══ 히어로 수치 — 빌드 결과로 확정 (data-count 연출용) ══ */
-(function () {
-  const total = Object.keys(portEls).length;
-  const units = Object.keys(unitIndex).length;
-  const t = $('m-total'); t.textContent = total.toLocaleString('ko-KR'); t.setAttribute('data-count', total); t.setAttribute('data-sep', '1');
-  const u = $('m-units'); u.textContent = units; u.setAttribute('data-count', units);
-})();
+    // --- [VIEWPORT CONTROLS] ---
+    function updateTransform() {
+        mainGroup.setAttribute("transform", `translate(${offsetX}, ${offsetY}) scale(${scale})`);
+    }
 
-/* ══ 툴팁 — [Zone] Unit - Port / Status ══ */
-map.addEventListener('mouseover', e => {
-  const c = e.target.closest('.pcell');
-  if (!c) return;
-  const st = view[c.dataset.port] || 'IDLE';
-  const col = st === 'ERR' ? '#f87171' : st === 'USE' ? '#a78bfa' : st === 'RUN' ? '#38bdf8' : '#7d8b9f';
-  tip.innerHTML = `<div class="tl">[ZONE] UNIT - PORT</div><strong>[${c.dataset.zone}]</strong> ${c.dataset.unit} - ${c.dataset.port}<div class="tl">STATUS</div><strong style="color:${col}">${STATUS[st].label} (${st})</strong>`;
-  tip.style.display = 'block';
-});
-map.addEventListener('mousemove', e => {
-  const pad = 14, tw = tip.offsetWidth, th = tip.offsetHeight;
-  tip.style.left = Math.min(e.clientX + pad, innerWidth - tw - 8) + 'px';
-  tip.style.top = (e.clientY + pad + th > innerHeight ? e.clientY - th - pad : e.clientY + pad) + 'px';
-});
-map.addEventListener('mouseout', e => { if (!e.relatedTarget || !e.relatedTarget.closest || !e.relatedTarget.closest('.pcell')) tip.style.display = 'none'; });
+    viewport.onmousedown = (e) => {
+        isDragging = true;
+        lastMousePos = { x: e.clientX, y: e.clientY };
+    };
 
-/* ══ 줌/팬 ══ */
-const BASE_W = 1560, BASE_H = 1000;
-let zoom = 1;
-function setZoom(z) {
-  zoom = Math.min(1.4, Math.max(0.5, z));
-  map.style.transform = `scale(${zoom})`;
-  $('sizer').style.width = BASE_W * zoom + 'px';
-  $('sizer').style.height = BASE_H * zoom + 'px';
-}
-$('btn-zin').addEventListener('click', () => setZoom(zoom + 0.15));
-$('btn-zout').addEventListener('click', () => setZoom(zoom - 0.15));
-$('btn-zfit').addEventListener('click', () => setZoom(1));
+    window.onmousemove = (e) => {
+        if (!isDragging) return;
+        offsetX += e.clientX - lastMousePos.x;
+        offsetY += e.clientY - lastMousePos.y;
+        lastMousePos = { x: e.clientX, y: e.clientY };
+        updateTransform();
+    };
 
-/* ══ 폴링 시작 + 일시정지 ══ */
-let timer = setInterval(updateRealtimeStatus, 2000);
-updateRealtimeStatus();
-$('btn-pause').addEventListener('click', function () {
-  if (timer) { clearInterval(timer); timer = null; this.innerHTML = '<i class="fas fa-play"></i> 재생'; }
-  else { timer = setInterval(updateRealtimeStatus, 2000); this.innerHTML = '<i class="fas fa-pause"></i> 일시정지'; }
-});
-</script>
-<script>
-(function(){
-  var r=document.documentElement; r.classList.add('js');
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  r.classList.add('motion');
-  function fmt(el,v){
-    var d=+(el.getAttribute('data-dec')||0),s=el.getAttribute('data-suffix')||'',g=el.getAttribute('data-sep');
-    var n=d?v.toFixed(d):String(Math.round(v));
-    if(g)n=Number(n).toLocaleString('ko-KR');
-    return n+s;
-  }
-  function up(el){
-    if(el.__c)return; el.__c=1;
-    var t=parseFloat(el.getAttribute('data-count')),t0=null;
-    el.textContent=fmt(el,0);
-    requestAnimationFrame(function k(ts){
-      if(t0===null)t0=ts;
-      var p=Math.min(1,(ts-t0)/900),e=1-Math.pow(1-p,3);
-      el.textContent=fmt(el,t*e);
-      if(p<1)requestAnimationFrame(k); else el.textContent=fmt(el,t);
-    });
-  }
-  var io=new IntersectionObserver(function(es){
-    es.forEach(function(e){
-      if(!e.isIntersecting)return;
-      e.target.classList.add('in');
-      if(e.target.hasAttribute('data-count'))up(e.target);
-      e.target.querySelectorAll('[data-count]').forEach(up);
-      io.unobserve(e.target);
-    });
-  },{threshold:.2,rootMargin:'0px 0px -6% 0px'});
-  document.querySelectorAll('[data-reveal],[data-chart],[data-bar],[data-count]').forEach(function(el){io.observe(el);});
-})();
+    window.onmouseup = () => isDragging = false;
+
+    viewport.onwheel = (e) => {
+        e.preventDefault();
+        const delta = e.deltaY > 0 ? 0.9 : 1.1;
+        const oldScale = scale;
+        scale = Math.min(Math.max(scale * delta, 0.1), 5);
+
+        // Focus Zoom Logic
+        const mouseX = e.clientX;
+        const mouseY = e.clientY;
+        offsetX = mouseX - (mouseX - offsetX) * (scale / oldScale);
+        offsetY = mouseY - (mouseY - offsetY) * (scale / oldScale);
+
+        updateTransform();
+    };
+
+    function resetView() {
+        scale = 1.0; offsetX = 50; offsetY = 50;
+        updateTransform();
+    }
+
+    function zoomToFit() {
+        const bounds = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
+        Object.entries(AREAS).forEach(([id, [x, y, w, h]]) => {
+            bounds.minX = Math.min(bounds.minX, x * S);
+            bounds.minY = Math.min(bounds.minY, y * S);
+            bounds.maxX = Math.max(bounds.maxX, (x + w) * S);
+            bounds.maxY = Math.max(bounds.maxY, (y + h) * S);
+        });
+
+        const vw = window.innerWidth, vh = window.innerHeight;
+        const bw = bounds.maxX - bounds.minX, bh = bounds.maxY - bounds.minY;
+        scale = Math.min(vw / bw, vh / bh) * 0.9;
+        offsetX = (vw - bw * scale) / 2 - bounds.minX * scale;
+        offsetY = (vh - bh * scale) / 2 - bounds.minY * scale;
+        updateTransform();
+    }
+
+    window.onload = () => {
+        render();
+        zoomToFit();
+    };
 </script>
 </body>
 </html>
