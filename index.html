@@ -1,35 +1,132 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>나의 첫 모바일 웹</title>
-  <style>
-    body {
-      margin: 0;
-      padding: 0;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      height: 100vh;
-      background-color: #f4f4f9;
-      font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-    }
-    .box {
-      text-align: center;
-      padding: 20px;
-      background: white;
-      border-radius: 15px;
-      box-shadow: 0 4px 10px rgba(0,0,0,0.1);
-    }
-    h1 { font-size: 22px; color: #333; margin-bottom: 10px; }
-    p { font-size: 16px; color: #666; }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BCS Buffer 설비 현황</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:sans-serif}
+body{background:#f0f2f5;padding:12px;max-width:800px;margin:0 auto}
+h1{font-size:1.2rem;color:#1a1a2e;margin-bottom:4px}
+.sub{font-size:.75rem;color:#888;margin-bottom:12px}
+.summary{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.scard{background:#fff;border-radius:10px;padding:10px 6px;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.scard .num{font-size:1.4rem;font-weight:700}
+.scard .lbl{font-size:.68rem;color:#777;margin-top:2px}
+.ok .num{color:#2e7d32}.pause .num{color:#f9a825}.stop .num{color:#c62828}.alarm .num{color:#6a1b9a}
+.filter{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.filter button{border:1px solid #ccc;background:#fff;border-radius:16px;padding:5px 12px;font-size:.75rem;cursor:pointer}
+.filter button.active{background:#1a1a2e;color:#fff;border-color:#1a1a2e}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.card{background:#fff;border-radius:10px;padding:10px;box-shadow:0 1px 3px rgba(0,0,0,.08);border-left:4px solid #ccc}
+.card.run{border-left-color:#2e7d32}.card.pause{border-left-color:#f9a825}
+.card.stop{border-left-color:#c62828}.card.old{border-left-color:#9e9e9e;opacity:.65}
+.card .eid{font-size:.72rem;font-weight:700;word-break:break-all}
+.card .etype{font-size:.62rem;color:#888;margin:2px 0 6px}
+.badge{display:inline-block;font-size:.6rem;padding:2px 7px;border-radius:10px;color:#fff;margin-right:3px;margin-bottom:4px}
+.b-run{background:#2e7d32}.b-pause{background:#f9a825}.b-stop{background:#c62828}.b-old{background:#9e9e9e}
+.b-alarm{background:#6a1b9a}
+.ports{font-size:.68rem;color:#555}
+.bar{height:5px;background:#e0e0e0;border-radius:3px;margin-top:5px;overflow:hidden}
+.bar div{height:100%;background:#1976d2;border-radius:3px}
+</style>
 </head>
 <body>
-  <div class="box">
-    <h1>반갑습니다! 👋</h1>
-    <p>모바일 웹페이지 접속에 성공했습니다.</p>
-  </div>
+<h1>BCS Buffer 설비 현황</h1>
+<div class="sub">조회 기준: 2026-12-07 13:02 EST · BCS DB 스냅샷 (자동 갱신 안 됨)</div>
+<div class="summary" id="summary"></div>
+<div class="filter" id="filter"></div>
+<div class="grid" id="grid"></div>
+<script>
+const D=[["HAE09JTB0100","","","STATUS1","STATUS2","STATUS2",0,0,0],
+["HEA04RSB0100","","","STATUS1","STATUS2","STATUS2",0,0,0],
+["HMA04AWB0100","OFF","OFF","ON","ON","ON",0,0,0],
+["HMA04LIF0100","","","STATUS2","STATUS2","STATUS1",0,0,0],
+["HMC04AWB0100","","","STATUS2","STATUS2","STATUS2",0,0,0],
+["HMC04CSB0100","OFF","ON","ON","ON","ON",0,1,3],
+["IAE01JTB0100","OFF","ON","ON","ON","ON",0,11,20],
+["IAE01JTB0200","OFF","ON","ON","ON","ON",0,5,10],
+["IAE01JTB0300","OFF","ON","ON","ON","ON",0,9,20],
+["IAE02JTB0100","OFF","ON","ON","ON","ON",0,10,20],
+["IAE02JTB0200","OFF","ON","ON","ON","ON",0,9,20],
+["IAE02JTB0300","OFF","ON","ON","ON","ON",0,1,10],
+["IAE03JTB0100","OFF","ON","ON","ON","ON",0,10,20],
+["IAE03JTB0200","OFF","OFF","OFF","ON","OFF",0,0,20],
+["IAE03JTB0300","OFF","OFF","OFF","ON","OFF",0,0,20],
+["IAE04JTB0100","OFF","ON","ON","ON","ON",0,10,20],
+["IAE04JTB0200","OFF","ON","ON","ON","ON",0,10,20],
+["IAE04JTB0300","OFF","ON","ON","ON","ON",0,10,20],
+["IEA01RSB0100","OFF","ON","ON","ON","ON",0,0,2],
+["IEA02RSB0100","OFF","ON","ON","ON","ON",0,0,5],
+["IEA03RSB0100","OFF","ON","ON","ON","ON",0,0,4],
+["IEC01RSB0100","OFF","ON","ON","ON","ON",0,1,2],
+["IEC02RSB0100","OFF","ON","ON","ON","ON",0,1,5],
+["IEC03RSB0100","OFF","ON","ON","ON","ON",0,0,2],
+["IMA01AWB0100","OFF","ON","ON","ON","ON",0,11,24],
+["IMA01AWB0200","OFF","ON","ON","ON","ON",0,11,32],
+["IMA01AWB0300","OFF","ON","ON","ON","ON",0,22,24],
+["IMA01AWB0400","OFF","ON","ON","ON","ON",0,22,24],
+["IMA01AWB0500","OFF","ON","ON","ON","ON",0,30,32],
+["IMA01AWB0600","OFF","ON","ON","ON","ON",0,22,24],
+["IMA01AWB0700","OFF","ON","ON","ON","ON",0,24,24],
+["IMA01AWB0800","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMA01AWB0900","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMA01PIB0100","OFF","OFF","ON","ON","ON",0,0,7],
+["IMA01PIB0200","OFF","OFF","ON","ON","ON",0,0,7],
+["IMA01PIB0300","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMA01PIB0400","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMA03AWB0100","","","ON","ON","ON",0,0,0],
+["IMA03AWB0200","","","ON","ON","ON",0,0,0],
+["IMC01AWB0100","OFF","ON","ON","ON","ON",0,14,24],
+["IMC01AWB0200","OFF","ON","ON","ON","ON",0,0,36],
+["IMC01AWB0300","OFF","ON","ON","ON","ON",0,23,28],
+["IMC01AWB0400","OFF","ON","ON","ON","ON",0,7,28],
+["IMC01AWB0500","OFF","ON","ON","ON","ON",0,12,36],
+["IMC01AWB0600","OFF","ON","ON","ON","ON",0,4,28],
+["IMC01AWB0700","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMC01AWB0800","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMC01CNB0100","OFF","ON","ON","ON","ON",0,17,28],
+["IMC01CNB0200","OFF","ON","ON","ON","ON",0,16,28],
+["IMC01CSB0100","OFF","ON","ON","ON","ON",0,2,2],
+["IMC01CSB0200","OFF","ON","ON","ON","ON",0,0,2],
+["IMC01CSB0300","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMC01CSB0400","OFF","OFF","OFF","OFF","OFF",0,0,0],
+["IMC01PIB0100","OFF","OFF","ON","ON","ON",0,0,5],
+["IMC01PIB0200","OFF","OFF","ON","ON","ON",0,0,4],
+["IMC01PIB0300","OFF","OFF","ON","ON","ON",0,0,5],
+["IMC01PIB0400","OFF","OFF","ON","ON","ON",0,0,4],
+["IMC03AWB0100","ON","OFF","ON","ON","ON",0,0,0],
+["IMC03AWB0200","","","ON","ON","ON",0,0,0],
+["IMC03AWB0300","","","ON","ON","ON",0,0,0]];
+function state(r){const[p,rd,m,x,pl]=r;
+ if(m==="OFF"||x==="OFF"||pl==="OFF")return"stop";
+ if(p==="ON")return"pause";
+ if(rd==="ON"&&m==="ON"&&x==="ON"&&pl==="ON")return"run";
+ if(rd==="OFF")return"stop";
+ return"old";}
+const S=D.map(r=>({id:r[0],type:r[0].substr(4,3),st:state(r),alm:r[6],occ:r[7],tot:r[8]}));
+const cnt={run:0,pause:0,stop:0,old:0};S.forEach(s=>cnt[s.st]++);
+document.getElementById("summary").innerHTML=
+`<div class="scard ok"><div class="num">${cnt.run}</div><div class="lbl">정상 운전</div></div>
+<div class="scard pause"><div class="num">${cnt.pause}</div><div class="lbl">일시정지</div></div>
+<div class="scard stop"><div class="num">${cnt.stop}</div><div class="lbl">정지/단절</div></div>
+<div class="scard alarm"><div class="num">0</div><div class="lbl">발생 알람</div></div>`;
+const L={run:"정상",pause:"일시정지",stop:"정지/단절",old:"상태불명"};
+const F=["ALL","run","pause","stop","old"];
+let cur="ALL";
+function draw(){document.getElementById("grid").innerHTML=S
+ .filter(s=>cur==="ALL"||s.st===cur)
+ .map(s=>`<div class="card ${s.st}">
+ <div class="eid">${s.id}</div><div class="etype">${s.type} · ${s.tot}포트</div>
+ <span class="badge b-${s.st}">${L[s.st]}</span>${s.alm>0?`<span class="badge b-alarm">알람 ${s.alm}</span>`:""}
+ <div class="ports">점유 ${s.occ}/${s.tot}</div>
+ <div class="bar"><div style="width:${s.tot?Math.round(s.occ/s.tot*100):0}%"></div></div></div>`).join("");}
+document.getElementById("filter").innerHTML=F.map(f=>
+`<button data-f="${f}" class="${f===cur?"active":""}">${f==="ALL"?"전체":L[f]} (${f==="ALL"?S.length:cnt[f]})</button>`).join("");
+document.querySelectorAll("#filter button").forEach(b=>b.onclick=()=>{
+ cur=b.dataset.f;document.querySelectorAll("#filter button").forEach(x=>x.classList.remove("active"));
+ b.classList.add("active");draw();});
+draw();
+</script>
 </body>
 </html>
